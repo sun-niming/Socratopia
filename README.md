@@ -21,6 +21,7 @@ Socratopia-clean/
 ├─ docs/                          总文档、项目史料、评审记录
 │  ├─ MASTER.md                   文档总入口（形态、命令卡、专题索引）
 │  ├─ project-reconstruction/     项目地图、时间线、BUG 台账、技术债
+│  ├─ collab/                     跨模型协作规则（分层、任务书、验收、危险操作）
 │  ├─ reviews/                    月度回顾与执行记录
 │  ├─ selection-dock-teaching-pace/
 │  ├─ superpowers/                规划与设计稿
@@ -28,7 +29,7 @@ Socratopia-clean/
 ├─ resources/
 │  ├─ server/
 │  │  ├─ server.js                服务端入口（1508 行，手写）
-│  │  ├─ lib/                     手写子系统（316 个文件）
+│  │  ├─ lib/                     手写子系统（366 个文件）
 │  │  ├─ public/                  渲染层注入脚本与目录 JSON
 │  │  ├─ smoke-test-utils.js
 │  │  └─ package.json             依赖清单（无可用 scripts）
@@ -37,7 +38,7 @@ Socratopia-clean/
 ├─ tools/                         冒烟矩阵、ASAR 完整性、发布暂存等脚本
 ├─ PROJECT_MATH_SPEECH_DOSSIER/   数学公式语义化项目档案
 ├─ samples/                       脱敏极简数据样例
-└─ *.md                           根目录技术报告（26 份）
+└─ *.md                           根目录技术报告（27 份）
 ```
 
 ## 入口与运行
