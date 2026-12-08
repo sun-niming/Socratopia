@@ -1,0 +1,107 @@
+# ---------------------------------------------------------------------------
+# Socratopia clean snapshot — ignore rules
+# 本仓库只保留手写源码/文档/脚本；运行时、数据、素材、密钥一律不入库。
+# ---------------------------------------------------------------------------
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# --- secrets & credentials （设置文件只允许 example）---
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+resources/settings.json
+resources/set.json
+/settings.json
+/set.json
+!resources/settings.example.json
+!resources/set.example.json
+
+# --- dependencies & build output ---
+node_modules/
+.pnpm-store/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+dist/
+build/
+out/
+.next/
+release/
+tmp/
+outputs/
+_asar_extracted/
+*.asar
+*.exe
+*.dll
+*.node
+
+# --- model weights ---
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.onnx
+*.safetensors
+*.gguf
+models/
+checkpoints/
+
+# --- datasets / logs / caches ---
+data/
+datasets/
+logs/
+*.log
+*.jsonl
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.parquet
+*.db
+*.sqlite
+*.sqlite3
+*.wav
+*.mp3
+*.mp4
+*.mov
+*.webm
+
+# --- large media (文本仓库不需要二进制素材)---
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+*.ico
+*.svgz
+*.pdf
+
+# --- 本快照主动排除的上游目录 ---
+资料/
+角色/
+agent-task-datasets/
+PROJECT_MATH_SPEECH_DOSSIER/_assets/
+resources/bundled-content/**/*.png
+resources/bundled-content/**/*.jpg
+resources/server/public/avatars/
+resources/server/public/favicon*
+resources/server/deps.zip
+resources/server/release-runtime-manifest.json
+resources/server/.next/

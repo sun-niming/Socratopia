@@ -1,0 +1,45 @@
+{
+  "_comment": "角色→模型映射。复制为 set.json 后填入自己的端点/模型/密钥；set.json 已被 .gitignore 忽略。",
+  "strong": {
+    "group": "codex",
+    "model": "YOUR_STRONG_MODEL",
+    "baseUrl": "https://api.example.com/v1",
+    "apiKey": "YOUR_API_KEY"
+  },
+  "kb": {
+    "group": "codex",
+    "model": "YOUR_KB_MODEL",
+    "baseUrl": "https://api.example.com/v1",
+    "apiKey": "YOUR_API_KEY",
+    "maxInputPages": 40,
+    "maxInputChars": 50000
+  },
+  "weak": {
+    "group": "codex",
+    "model": "YOUR_WEAK_MODEL",
+    "baseUrl": "https://api.example.com/v1",
+    "apiKey": "YOUR_API_KEY"
+  },
+  "premium": {
+    "group": "codex",
+    "model": "YOUR_PREMIUM_MODEL",
+    "baseUrl": "https://api.example.com/v1",
+    "apiKey": "YOUR_API_KEY"
+  },
+  "routing": {
+    "defaultQualityMode": "auto",
+    "miniInputTokenLimit": 12000,
+    "miniPageLimit": 12,
+    "enableFailureEscalation": true,
+    "enableDirectHighForConceptGraph": true
+  },
+  "assets": {
+    "visionEnabled": true,
+    "maxImagesPerTurn": 3
+  },
+  "postClassNotes": {
+    "version": 4,
+    "mode": "standard",
+    "shadow": false
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "lastTaughtPage": 42,
+  "currentPage": 42,
+  "windowStartPage": 41,
+  "windowEndPage": 45,
+  "taughtCursor": {
+    "chunkId": "taught-0042",
+    "ordinal": 42,
+    "startPage": 42,
+    "endPage": 42,
+    "status": "teaching",
+    "coverage": 0.5,
+    "ready": false,
+    "committedAt": "2026-01-01T00:00:00.000Z",
+    "reason": "window_advance"
+  },
+  "loadedCursor": {
+    "chunkId": "loaded-0041",
+    "ordinal": 41,
+    "startPage": 41,
+    "endPage": 45,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "loadedOnly": true,
+    "jumpLoaded": false
+  },
+  "completedConceptIds": ["concept-sample-001"],
+  "completedTitles": ["示例概念"],
+  "updatedAt": "2026-01-01T00:00:00.000Z"
+}

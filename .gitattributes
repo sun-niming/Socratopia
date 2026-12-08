@@ -1,0 +1,15 @@
+# 统一按 LF 入库，工作区按平台检出。
+# 注意：上游仓库对 资料/ 关掉过换行转换（清单按 LF 字节算 SHA-256），
+# 本快照不含该目录，因此这里不需要例外。
+* text=auto
+
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.cjs   text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.ps1   text eol=crlf
+*.png   binary
+*.jpg   binary
+*.zip   binary

@@ -1,0 +1,32 @@
+{
+  "endpoint": "https://api.example.com/v1",
+  "_comment": "复制为 settings.json 后填入真实端点与密钥；settings.json 已被 .gitignore 忽略，切勿提交。",
+  "apiKeys": {
+    "codex": "YOUR_API_KEY",
+    "gemini": "YOUR_API_KEY"
+  },
+  "gpt": {
+    "apiKeyGroup": "codex",
+    "models": {
+      "gpt": "YOUR_MODEL_ID",
+      "openai": "YOUR_MODEL_ID",
+      "strong": "YOUR_MODEL_ID",
+      "kb": "YOUR_MODEL_ID",
+      "weak": "YOUR_MODEL_ID",
+      "premium": "YOUR_MODEL_ID"
+    }
+  },
+  "gemini": {
+    "apiKeyGroup": "gemini",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+    "models": {
+      "gpt": "YOUR_MODEL_ID",
+      "strong": "YOUR_MODEL_ID",
+      "kb": "YOUR_MODEL_ID",
+      "weak": "YOUR_MODEL_ID",
+      "premium": "YOUR_MODEL_ID"
+    }
+  },
+  "proxyUrl": "",
+  "rulesUrl": ""
+}

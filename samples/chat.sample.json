@@ -1,0 +1,39 @@
+{
+  "id": "sample-conversation-0001",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "character": "npc_c",
+  "title": "示例课程（脱敏）",
+  "worldId": "SAMPLE",
+  "profileId": "sample-profile",
+  "textbookTitle": "示例教材",
+  "textbookId": "SAMPLE-TB",
+  "textbookTitleShort": "示例教材",
+  "messages": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "为什么这个函数在 0 点的极限不存在？",
+      "timestamp": "2026-01-01T00:00:01.000Z"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "先别算值，先看两侧各自走向哪里。左极限和右极限分别是什么？",
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "mood": "calm"
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "左边是 -1，右边是 1，所以不相等。",
+      "timestamp": "2026-01-01T00:00:03.000Z"
+    }
+  ],
+  "studySeconds": 300,
+  "thinkingObserved": false,
+  "totalTokens": 1234,
+  "companionSnapshot": {
+    "slotId": "npc_c",
+    "displayName": "示例教师"
+  }
+}
