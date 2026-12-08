@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推进链路加固方案 · 临场补救 / 减少发生率 / 一劳永逸（2026-11-30）</title>
+<meta name="description" content="回讲事故之后：推进链路的三层加固方案——R0 临场补救、R1 减少发生率、R2 一劳永逸，含已落地的 P1/P3 补丁说明与外部研究依据。">
+<style>
+:root{
+  --r-bg:#faf7f0; --r-card:#fffdf8; --r-ink:#1c1a15; --r-ink-2:#4b463a; --r-muted:#6d6557;
+  --r-line:#e5decd; --r-line-2:#cdc3ad; --r-accent:#6b4423; --r-accent-2:#8a5a34;
+  --r-tint:#f2e9d8; --r-good:#2f6b47; --r-bad:#a33a2b; --r-warn:#9a6a00;
+  --r-mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  --r-sans:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--r-bg);color:var(--r-ink);font-family:var(--r-sans);font-size:15.5px;line-height:1.8;letter-spacing:.004em;-webkit-font-smoothing:antialiased}
+a{color:var(--r-accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--r-accent) 35%,transparent)}
+a:hover{color:var(--r-accent-2);border-bottom-color:currentColor}
+h1,h2,h3,h4{margin:0;font-weight:660;letter-spacing:-.012em;line-height:1.25}
+p{margin:0}
+code{font-family:var(--r-mono);font-size:.88em;background:var(--r-tint);border:1px solid var(--r-line);border-radius:4px;padding:.06em .34em;white-space:nowrap}
+.wrap{width:min(1080px,100% - 56px);margin-inline:auto}
+@media (max-width:640px){.wrap{width:calc(100% - 32px)}}
+.topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--r-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--r-line)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:660;white-space:nowrap}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--r-good);box-shadow:0 0 0 4px color-mix(in srgb,var(--r-good) 14%,transparent)}
+.brand small{font-weight:500;color:var(--r-muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:6px 10px;border:none;border-radius:8px;color:var(--r-ink-2);font-size:13px}
+.nav a:hover{background:var(--r-tint);color:var(--r-accent)}
+header.hero{padding:56px 0 34px;border-bottom:1px solid var(--r-line)}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--r-good);font-weight:660;margin-bottom:14px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--r-good)}
+h1{font-size:clamp(26px,4.2vw,38px);max-width:22em}
+.hero .sub{margin-top:14px;color:var(--r-ink-2);max-width:56em;font-size:16px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;color:var(--r-muted);font-size:13px}
+.meta-row b{color:var(--r-ink-2);font-weight:600}
+main{padding:38px 0 70px}
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-num{font-family:var(--r-mono);font-size:12px;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 7px;white-space:nowrap}
+h2{font-size:22px}
+h3{font-size:16.5px;margin:26px 0 8px}
+.lede{font-size:16.5px;color:var(--r-ink);max-width:52em}
+section p + p{margin-top:.7em}
+.card{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.card.bad{border-left:4px solid var(--r-bad)}
+.card.good{border-left:4px solid var(--r-good)}
+.card.warn{border-left:4px solid var(--r-warn)}
+.card h4{font-size:14.5px;margin-bottom:8px}
+.table-wrap{overflow-x:auto;border:1px solid var(--r-line);border-radius:12px;background:var(--r-card);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--r-line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;color:var(--r-muted);font-weight:660;background:color-mix(in srgb,var(--r-tint) 55%,var(--r-card));white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono,.mono{font-family:var(--r-mono);font-size:12.5px;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--r-bad) 7%,var(--r-card))}
+tr.done td{background:color-mix(in srgb,var(--r-good) 6%,var(--r-card))}
+.tag{display:inline-block;font-size:11px;font-weight:660;letter-spacing:.05em;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.tag.bad{background:color-mix(in srgb,var(--r-bad) 12%,var(--r-card));color:var(--r-bad);border:1px solid color-mix(in srgb,var(--r-bad) 30%,transparent)}
+.tag.good{background:color-mix(in srgb,var(--r-good) 12%,var(--r-card));color:var(--r-good);border:1px solid color-mix(in srgb,var(--r-good) 30%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--r-warn) 12%,var(--r-card));color:var(--r-warn);border:1px solid color-mix(in srgb,var(--r-warn) 30%,transparent)}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+@media (max-width:860px){.layers{grid-template-columns:1fr}}
+.layer{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:16px 18px}
+.layer h4{font-size:15px;margin-bottom:6px}
+.layer .when{font-size:12px;color:var(--r-muted);margin-bottom:8px}
+.layer ul{margin:0;padding-left:18px;font-size:13.5px}
+.layer li{margin:4px 0}
+.quote{border-left:3px solid var(--r-line-2);padding:6px 14px;color:var(--r-ink-2);margin:12px 0;font-size:14px;background:color-mix(in srgb,var(--r-tint) 45%,transparent);border-radius:0 8px 8px 0}
+pre.code{background:#241f18;color:#f2e9d8;border-radius:12px;padding:14px 18px;font-family:var(--r-mono);font-size:12.5px;line-height:1.65;overflow-x:auto;margin:12px 0}
+pre.code .cm{color:#a89984}
+ol.fix{counter-reset:fix;list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+ol.fix>li{counter-increment:fix;background:var(--r-card);border:1px solid var(--r-line);border-radius:12px;padding:14px 18px 14px 56px;position:relative}
+ol.fix.r0>li::before{content:"R0." counter(fix)}
+ol.fix.r1>li::before{content:"R1." counter(fix)}
+ol.fix.r2>li::before{content:"R2." counter(fix)}
+ol.fix>li::before{position:absolute;left:12px;top:15px;font-family:var(--r-mono);font-size:12px;font-weight:700;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 6px}
+ol.fix h4{font-size:14.5px;margin-bottom:4px}
+.term{border-bottom:1px dashed var(--r-accent);cursor:help;color:inherit}
+.term-pop{position:fixed;z-index:100;max-width:340px;background:#241f18;color:#f2e9d8;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(28,26,21,.28);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.term-pop[data-open="1"]{opacity:1;transform:none}
+.tp-title{font-weight:700;margin-bottom:6px;color:#ffd9a0}
+.tp-row{display:grid;grid-template-columns:34px 1fr;gap:8px;margin-top:4px}
+.tp-k{color:#a89984;font-weight:600}
+footer{border-top:1px solid var(--r-line);padding:26px 0 46px;color:var(--r-muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Socratopia · 加固方案 <small>HARDENING PLAN</small></div>
+  <nav class="nav">
+    <a href="#overview">总览</a><a href="#landed">已落地</a><a href="#r0">R0 临场补救</a><a href="#r1">R1 减少发生率</a><a href="#r2">R2 一劳永逸</a><a href="#research">研究依据</a><a href="#roadmap">路线图</a><a href="#glossary">术语表</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">2026-11-30 · 回讲事故后续</div>
+  <h1>推进链路加固方案：临场补救、减少发生率、一劳永逸</h1>
+  <p class="sub">姊妹篇：<a href="2026-11-30-回讲事故-概念队列死锁与页锚点互斥.html">回讲事故调查</a> 回答了「为什么会回讲」；本文回答「以后怎么办」。三层防御：<b>R0 临场补救</b>（事故正在发生时能止血）、<b>R1 减少发生率</b>（让死锁难以形成）、<b>R2 一劳永逸</b>（让「模型自报进度」这个根因从架构上消失）。<b>R0 三件与 R1 三件今日全部落地</b>（R1-1 仅免费的关键词通道；R1-2 为头部投影），R2 两项按数据与确认排期。</p>
+  <div class="meta-row">
+    <span>已落地 <b>P3 + P1 + R0-1/R0-2/R0-3 + R1-1(关键词)/R1-2(头部)/R1-3</b></span>
+    <span>验证 <b>l2-window 177 项 / kb-progress 与 SSE / end-class-commit / repair-cursor 30 项 全过</b></span>
+    <span>未做 <b>R1-1 语义判定与 R2-A（付费，需确认）；R2-B（等 drift 数据）</b></span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="overview">
+  <div class="sec-head"><span class="sec-num">§1</span><h2>总览：三层防御，各自独立生效，叠加后互相兜底</h2></div>
+
+  <p class="lede">事故的三块短板——<b>模型不写账</b>（12/13 轮 missing_marker）、<b>两条规则链互斥无仲裁</b>（概念游标 vs 页锚点）、<b>硬进度接不进锚点公式</b>（lastTaughtPage=95 挡不住锚点回 88）——分别由三层防御对应。设计原则：<b>护栏写在代码里，不写在提示词里</b>；模型只负责教书，记账与仲裁收归服务器。</p>
+
+  <div class="layers">
+    <div class="layer" style="border-top:4px solid var(--r-good)">
+      <h4>R0 · 临场补救</h4>
+      <div class="when">事故正在发生 / 刚发生，当轮或当场止血</div>
+      <ul>
+        <li><b>R0-1 输出轨补问句</b>：收尾问句缺失时服务器兜底补写</li>
+        <li><b>R0-2 服务器推导 marker</b>：missing_marker 不再丢整轮的账</li>
+        <li><b>R0-3 游标对账工具</b>：一条命令把冻住的游标追到已验证进度</li>
+      </ul>
+    </div>
+    <div class="layer" style="border-top:4px solid var(--r-warn)">
+      <h4>R1 · 减少发生率</h4>
+      <div class="when">日常运行，让死锁难以形成、形成了立刻可见</div>
+      <ul>
+        <li><b>R1-1 观察式记账</b>：掌握度从学员作答推导，不靠导师自报</li>
+        <li><b>R1-2 progress.md 改服务端投影</b>：叙事层与机器层不再分裂</li>
+        <li><b>R1-3 drift 指标 + 看门狗</b>：游标落后即告警，不等学员抗议</li>
+      </ul>
+    </div>
+    <div class="layer" style="border-top:4px solid var(--r-accent)">
+      <h4>R2 · 一劳永逸</h4>
+      <div class="when">结构性消除「模型自报进度」这个根因</div>
+      <ul>
+        <li><b>R2-A 状态走结构化通道</b>：约束解码替代提示词约定</li>
+        <li><b>R2-B 推进仲裁器</b>：模型教书、服务器记账，单点决策</li>
+        <li><b>明确不做</b>：完整 BKT/DKT——需标定数据，过度工程</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>三层之间的依赖关系（没有依赖，只有叠加）</h4>
+    <p>R0 假设现状不变，在最坏情况下保底；R1 让最坏情况变少；R2 让最坏情况在架构上不可能。任何一层单独上线都有收益：<b>P1/P3（今天已落地）就属于 R0 与 R1 的交界</b>——P3 的锚点硬下限是代码护栏（R1 性质），P1 的滞后降级是死锁发生时的当轮自救（R0 性质）。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="landed">
+  <div class="sec-head"><span class="sec-num">§2</span><h2>今日已落地：P3 锚点硬下限 + P1 滞后降级</h2></div>
+
+  <p class="lede">两个补丁直接针对事故链的最后两环：<b>页记忆把回落合法化</b>（P3 斩断）、<b>模型服从冻结游标回讲</b>（P1 缴械）。改的全是 <code>resources/server/lib/</code> 下的手写文件，重启即生效。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>补丁</th><th>机制</th><th>改动文件</th><th>验证</th></tr></thead>
+    <tbody>
+      <tr class="done">
+        <td class="mono"><b>P3</b><br>锚点硬下限</td>
+        <td>阅读快照桥每轮携带 <code>lastTaughtPage</code>（服务器已验证的教到页，marker 校验通过才前进）；l2-window 把它作为锚点硬下限——页记忆只许前进，<b>不许把锚点拖回已验证进度之前</b>。学习者显式翻页永远豁免（翻页是学习者意志）。记账前先写旧值、记账成功后覆写新值，marker 被拒也不断桥。</td>
+        <td class="mono" style="white-space:normal">kb-progress.js（cacheReadingSnapshot + 记账点）<br>l2-window.js（resolveTurnAnchor 三分支带 taughtPage；buildTurn / buildPageOnlyTurn 硬下限）</td>
+        <td>冒烟第 10a–10d、10f 节：注入锚点 / 翻页豁免 / 记忆前进不受影响 / page-only 同守 / global 缓存桥</td>
+      </tr>
+      <tr class="done">
+        <td class="mono"><b>P1</b><br>滞后降级</td>
+        <td>概念游标落后锚点超过 1 页 ⇒ 本轮框架<b>降级为按页推进</b>：唯一知识点改为「第 X 页」，明说「概念队列落后于页码，不要回头讲旧卡」；不钉概念、不嵌概念问句、不给旧卡要点 ⇒ 概念检查本轮不成立、队列不动，由 P3 下限保住锚点不倒退，等修复工具把游标追上来。</td>
+        <td class="mono" style="white-space:normal">l2-window.js（laggingCard 判定 + 框架降级 + meta.anchor.laggingCard）</td>
+        <td>冒烟第 10e 节：落后 2 页降级、落后 1 页不降级（对照）</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <pre class="code"><span class="cm"># 验证现场（2026-11-30）</span>
+node --check resources/server/lib/progress/kb-progress.js   <span class="cm"># OK</span>
+node --check resources/server/lib/adaptive/l2-window.js     <span class="cm"># OK</span>
+node resources/server/lib/adaptive/l2-window-smoke-test.js  <span class="cm"># PASS (177 checks，含第 10 节 21 项新检查)</span>
+node resources/server/lib/progress/kb-progress-smoke-test.js <span class="cm"># PASS</span>
+node resources/server/lib/adaptive/page-anchor-smoke-test.js   <span class="cm"># PASS (101 checks)</span>
+node resources/server/lib/adaptive/window-policy-smoke-test.js <span class="cm"># PASS (13 checks)</span></pre>
+
+  <div class="card good">
+    <h4>这场事故在补丁后会发生什么（回放推演）</h4>
+    <p>T10（14:29）模型服从冻结游标回讲第 88 页 → 页记忆 lastPage=88 → 但快照桥携带着 <code>lastTaughtPage=95</code>（12:24 起的服务器硬记录）⇒ <b>锚点硬下限 = 95</b>，<code>max(88, …)</code> 的回落被托住，锚点停在 95，窗口仍是 95 附近，回讲的原文根本进不了提示词。同时游标卡 282（p.89）落后锚点（95）6 页 &gt; 1 页 ⇒ P1 触发：框架不再宣布「唯一知识点 = 一次性读取全部文件行」，改为按第 95 页推进——<b>模型连「服从游标」的机会都没有</b>。</p>
+  </div>
+
+  <div class="card warn">
+    <h4>边界与限制（诚实清单）</h4>
+    <p>① 硬下限只能防止「倒退」，不能治好「死锁本身」——游标还冻在 282，需要 R0-3 的对账工具现场修复；② 快照桥 30 分钟过期，过期后回到 page-anchor 磁盘多源取最小（保守但可能偏旧）；③ 硬下限 = min(lastTaughtPage, loadedEnd)，学习者加载窗口换到更早的章节时，下限被窗口末页夹住，不会把锚点推出学习者已加载的页。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="r0">
+  <div class="sec-head"><span class="sec-num">§3</span><h2>R0 · 临场补救：事故正在发生时，当轮止血、当场修复</h2></div>
+
+  <p class="lede">假设死锁已经形成（游标冻结、模型开始回讲），这一层的任务是：<b>不让伤害到达学员</b>，并且<b>给运维一条命令把现场救回来</b>。三件工具按「自动 → 半自动 → 手动」排列。</p>
+
+  <ol class="fix r0">
+    <li>
+      <h4>输出轨补问句：收尾问句缺失时，服务器兜底补写</h4>
+      <p><b>治什么：</b>本场 13 轮全部 <code>question_concept_unbound</code>——概念检查要求收尾问句字面点名概念，模型做不到，队列就冻住。这条规则写在提示词里求模型遵守，统计上必然有失败率；一旦失败，代价是整轮记账作废。</p>
+      <p><b>怎么做：</b>把「收尾问句点名概念」从提示词约定改成<b>输出轨</b>（output rail）：服务器在写路径（或流式末尾）检测最后一句是不是问句、是否点名当前概念；缺了就用模板补一句「关于「概念名」，+ 卡片自测题」。本项目已有完全同构的先例——<code>citation-normalizer</code>（引用形状服务器改写）与 <code>reply-sanitizer</code>（几何切割与复原），补问句是同一个手法的第三次应用。外部同构实践：NeMo Guardrails 的 output rails 在模型输出到达用户前做校验、过滤、修改与阻断。<span class="src-link">（依据见 §6-④）</span></p>
+      <p><b>代价与风险：</b>补写的问句可能与本页内容错位（游标滞后时尤其如此）⇒ 必须与 P1 联动：<code>laggingCard</code> 为真时<b>不补概念问句</b>，只补「关于本页内容」的通用问句。默认开，留 <code>SOCRATOPIA_QUESTION_RAIL=0</code> 作为 kill switch（对齐 citation 两条链的既有惯例）。</p>
+      <p><b>落地记录（2026-11-30）：</b>已在 <code>kb-progress.js</code> 的 SSE 写路径（transformSseResponse）实现：收尾问句未点名当前概念 ⇒ 流尾（done 之前）补一句「关于「概念名」，+ 概念卡 qa_pairs[0] 自测题」，同一份文本并进 rawAssistant，客户端气泡、保存的消息、记账看到的永远一致。与方案的一处偏差：游标滞后时<b>什么都不补</b>（连通用问句也不补）——滞后时框架已按 P1 降级为按页推进，此时任何概念问句都是误导，模型自己的收尾问句不受影响。下课轮（含 <code>[下课]</code>）与练习模式不触发。补写的问句会被既有概念检查通道正常计数（学员本轮有实质作答时）——这正是解开「问句不点名 ⇒ 永不计数 ⇒ 队列冻结」死锁的设计意图。冒烟：<code>kb-progress-sse-smoke-test.js</code> 新增 6 项（补写 / 已点名不补 / 下课不补 / 开关关闭 / 滞后不补 / 补写问句被计数）。</p>
+    </li>
+    <li>
+      <h4>服务器推导 marker：missing_marker 不再丢掉整轮的账</h4>
+      <p><b>治什么：</b>12/13 轮模型没写隐藏标记 ⇒ <code>commitAssistantProgress</code> 直接 <code>missing_marker</code> 拒签 ⇒ lastTaughtPage 不动、快照桥没有新值、锚点下限停在旧位置——<b>模型一次健忘，整条链的信息量倒退一轮</b>。</p>
+      <p><b>怎么做：</b>marker 缺失时，服务器从回复文本推导一份保守 marker 再进校验：lastTaughtPage 取「本轮回复引用过的页码与当前窗口的交集的最大值」（与页记忆同一个解析器，但只用于记账、且仍要过 <code>taught_page_outside_loaded_range</code> / <code>taught_page_regressed</code> 的全部既有校验），完成概念列表为空（推导只记页，不记概念——概念完成必须有真凭据）。推导记账在日志里打 <code>derived_marker</code> 标记，与模型自报区分开，方便事后统计模型健忘率。</p>
+      <p><b>代价与风险：</b>推导可能高估（模型引用了后面的页但没真讲）⇒ 所以推导值只允许与既有校验同向（不超过窗口末页、不回退），且概念完成绝不推导。<b>最坏情况从「整轮白讲」变成「页码可能多记一页」，严格优于现状。</b></p>
+      <p><b>落地记录（2026-11-30）：</b>已在 <code>commitAssistantProgress</code> 实现（deriveMarkerFromReply）：marker 缺失时从回复取「窗口内被引用的最大页」（<code>第 N 页</code> / <code>p. N</code> 两种写法），active/nextConceptId 照抄状态、完成列表恒空，然后照常过 validateProgressMarker 全量校验；通过的提交在结果里带 <code>derivedMarker: true</code>，并进 cursor-drift 遥测，可与模型自报区分。与方案的一处偏差：kb 模式的 validate 本来就没有回退校验（只有 page_only 有 taught_page_regressed），所以「回讲不推导」由推导器自己挡——同一会话内被引最大页 &lt; 已验证教到页 ⇒ 直接返回 null，退回 missing_marker，<b>页码游标绝不回走</b>。开关 <code>SOCRATOPIA_DERIVED_MARKER=0</code>。冒烟：<code>kb-progress-smoke-test.js</code> 新增 10 项（最大页选取 / 越界不推导 / 提交成功并留痕 / 回讲不推导 / 开关关闭）。</p>
+    </li>
+    <li>
+      <h4>游标对账工具 <code>tools/repair-concept-cursor.js</code>：一条命令救回冻住的现场 <span class="tag good">已实现并应用</span></h4>
+      <p><b>治什么：</b>P1/P3 防住了「回讲到达学员」，但游标还冻在 282——不点名概念的轮次不会推进队列，死锁状态本身需要有人修。</p>
+      <p><b>怎么做：</b>对账三份真相——<code>progress_state.json</code>（机器账：activeConceptId / lastTaughtPage）、阅读快照与页记忆（实际讲到哪）、概念卡 <code>source_pages</code>（概念住在哪页）——找出「activeConceptId 的首页 &lt; lastTaughtPage − 1」的冻结游标，把它推进到第一张首页 ≥ lastTaughtPage 且未完成的卡（本场即 282 → <code>299_用户自定义异常类</code>，第 95 页；注意不是 287——287 是异常章第一张卡但住在第 90 页，规则取的是首页 ≥ 已验证教到页 95 的第一张卡）。<b>默认 dry-run</b> 只打印诊断与将做的修改；<code>--apply</code> 才写盘，写前自动备份到 <code>&lt;textbookDir&gt;/.repair-backup/&lt;ISO&gt;/</code>（对齐 <code>normalize-citation-history.js</code> 的 dry-run/apply/备份惯例），写后重读校验。</p>
+      <p><b>落地记录（2026-11-30）：</b>工具 + 30 项冒烟测试（<code>tools/repair-concept-cursor-smoke-test.js</code>）已通过；对 KU/KUnc 现场 dry-run 确认「游标 282（第 89 页，同时在完成列表里）落后已验证教到页 95 共 6 页，跳过 16 张讲过没检查的卡（283–298）只报告不补记」后 --apply 修复，复查扫描冻结数归零，<code>completedConceptIds</code> 一字未动。</p>
+      <pre class="code">node tools/repair-concept-cursor.js --world=KU --textbook=KUnc <span class="cm"># dry-run：诊断哪些会话游标冻结</span>
+node tools/repair-concept-cursor.js --world=KU --textbook=KUnc --apply <span class="cm"># 实际修复（先备份）</span></pre>
+      <p><b>代价与风险：</b>手动工具，不改变任何自动行为；修错方向（把没讲的概念标成已讲）的风险由「只前进到已验证教到页」这条规则兜底——它永远只把游标追到 lastTaughtPage，不越过去。</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section id="r1">
+  <div class="sec-head"><span class="sec-num">§4</span><h2>R1 · 减少发生率：让死锁难以形成，形成了立刻可见</h2></div>
+
+  <p class="lede">R0 是绷带，R1 是疫苗。三条措施分别针对死锁的三个成因：自报式记账、双写分裂、无人观测。</p>
+
+  <ol class="fix r1">
+    <li>
+      <h4>观察式记账：掌握度从学员作答推导，不靠导师自报</h4>
+      <p><b>依据：</b>教育数据挖掘 30 年的主线（BKT，Bayesian Knowledge Tracing）把「是否掌握」建模为隐变量，<b>从学员每次作答的对错观察中更新</b>，而不是让系统里的任何一方自报「我讲完了」（依据见 §6-①）。本项目反过来：概念完成靠导师在收尾问句里点名概念、自报完成列表——自报方（模型）恰好是系统里最不可靠的组件。</p>
+      <p><b>怎么做（轻量版，不上完整 BKT）：</b>概念检查的证据从「导师收尾问句点名」扩展一条新通道——<b>学员下一轮的回答内容</b>。学员能用自己的话答出要点（关键词命中 / 语义判定），即记一次概念检查成立，与「问句点名」通道并列，任一成真即计数。两条通道都失败才判 unbound。</p>
+      <p><b>语义判定的成本护栏：</b>关键词命中免费但会漏；用语义判定（MiniMax-M3.1-Flash，¥1/M 输入 + ¥4/M 输出，2026-11-03 官方定价）每轮一次约 200 in / 20 out token ≈ <b>¥0.002/轮</b>，一场 26 轮课堂约 ¥0.05。按成本护栏：<b>默认只上关键词通道，语义判定通道需你确认后才启用</b>（<code>SOCRATOPIA_ANSWER_JUDGE=1</code>），先跑 3~6 轮小样汇报命中率再放量。</p>
+      <p><b>落地记录（2026-11-30）：</b>关键词通道已在 <code>recordConceptCheck</code> 上线：收尾问句未点名、但学员本轮回话有实质内容时，用当前概念卡 qa_pairs 的答案抽取关键词（拉丁标识符 ≥3 字符 + CJK 三字片段），命中「两个独立证据」（两个标识符 / 标识符+片段 / 两个片段）即记一次概念检查，与「问句点名」并列、任一成真即计数，两轮上限等既有规则不变。命中轮在 evidence 上标 <code>answerChannel: true</code>。开关 <code>SOCRATOPIA_ANSWER_CHANNEL=0</code>。语义判定通道（SOCRATOPIA_ANSWER_JUDGE）<b>未实现</b>——按成本护栏保持默认关闭，需确认后再做。冒烟：<code>kb-progress-smoke-test.js</code> 新增 7 项（标识符命中 / 片段命中 / 不相关不计 / 非实质不计 / 计数与不计数 / 开关关闭）。</p>
+    </li>
+    <li>
+      <h4>progress.md 改服务端投影：叙事层与机器层不再分裂</h4>
+      <p><b>治什么：</b>事故里 progress.md（模型自己写的课堂笔记）认定 282–284 已掌握，机器层 progress_state 却没记账——<b>同一个「进度」有两份各自书写的真相</b>（典型 dual-write）。模型信笔记、服务器信状态文件，两份真相漂移时没有任何对账机制。</p>
+      <p><b>怎么做：</b>单一真相 + 派生投影——progress_state.json 是唯一可写真相（只有服务器记账路径能写）；progress.md 改为<b>服务器每轮从状态文件渲染出来的只读投影</b>（模型仍然读它获得叙事连续性，但不再写它）。模型想表达「我觉得这张讲完了」→ 走 kbProgress 标记或 R1-1 的观察通道，由服务器裁决后落账，下一轮投影自然反映。这就是事务性 outbox / 对账模式在教育场景的同构：写入只进一个地方，其他视图全是派生物，定期对账（依据见 §6-③）。</p>
+      <p><b>代价与风险：</b>模型失去自由书写笔记的能力，课堂笔记的丰富度会下降 ⇒ 折衷：保留模型写的「教学备注」区（服务器不读、不参与任何判定，纯叙事），但「当前页 / 已完成 / 下次从哪接」三个字段一律由服务器渲染。</p>
+      <p><b>落地记录（2026-11-30）：</b>progress.md 有两条写入路径，现状与本次改动——① chat 车道下课（kb-progress 的 rewriteEndClassProgress）<b>本来就是服务器渲染头部</b>（mergeProgressMd：第一行 <code># 当前页码：第 N 页</code> 由后端写，模型叙事剥离标题后保留），无需改；② companion-continuity 车道（end-class-commit.js）原来把模型的 progressMd <b>原样覆写</b>——本次补上投影（projectProgressMd）：写盘前读 progress_state.json，第一行页码用 <code>lastTaughtPage</code> 渲染，第二行附「服务器对账 · 当前概念 / 已完成概念数」，模型自述的页码标题行剥掉、叙事原样保留（agreement 抽取仍用原文）。读不到 state 或页码无效时<b>退回原文</b>——投影绝不能让下课提交失败。与方案的一处偏差：本次只接管了「头部三个字段」，不是「每轮全量渲染」——完整只读投影（模型完全不再写 progress.md）留给 R2 阶段，届时叙事区也要定界。冒烟：<code>end-class-commit-smoke-test.js</code> 新增 10 项（服务器页码压过模型标题 / 对账行 / 叙事保留 / 三语言头 / 无 state 退回原文 / 坏 state 退回原文 / commit 集成）。</p>
+    </li>
+    <li>
+      <h4>drift 指标 + 看门狗：游标落后即告警，不等学员抗议</h4>
+      <p><b>治什么：</b>本场死锁从 12:24 持续到 14:33，两个多小时里没有任何信号浮出来——turn-verdict.jsonl 里 13 行 <code>question_concept_unbound</code> 排得整整齐齐，但没有人看。学员的两次抗议成了唯一的告警通道。</p>
+      <p><b>怎么做：</b>① P1 已落地 ⇒ <code>meta.anchor.laggingCard</code> 每轮可得，把它连同「游标页 − 锚点页」的差值写进 turn-verdict 日志（纯观测，不改行为）；② 看门狗：同一会话连续 3 轮 <code>laggingCard=true</code> 或 <code>question_concept_unbound</code> ⇒ <code>console.warn</code> + 写入 <code>logs/cursor-drift.jsonl</code>，并把 R0-3 的对账命令打印进告警（运维复制即跑）；③ （可选）接 <code>tools/figure-adoption-report.js</code> 同款周报脚本，每周看一眼各教材的 drift 分布。</p>
+      <p><b>代价与风险：</b>纯日志，零行为风险；告警阈值先按 3 轮，误报多了再调。</p>
+      <p><b>落地记录（2026-11-30）：</b>已在 <code>noteCursorDrift</code>（kb-progress.js）实现，挂在 SSE 写路径记账之后：每轮重读记账后的 progress_state，算 <code>drift = lastTaughtPage − 游标卡首页</code>，一行 JSON 追加到 <code>logs/cursor-drift.jsonl</code>（走 reply-backstop 同一遥测通道，SOCRATOPIA_LOGS_DIR 可覆盖），行内同时记录 commitReason / derivedMarker / questionRail 三个加固指标的触发情况。看门狗：同一会话连续 3 轮（lagging 或记账失败）⇒ console.warn 打印诊断与修复两条命令（<code>tools/repair-concept-cursor.js</code>）+ 追加一行 <code>type:"watchdog"</code> 记录；干净一轮清零。与方案的一处偏差：drift 没写进 turn-verdict.jsonl，也没有复用 meta.anchor.laggingCard——记账后重读状态比透传 meta 更直接，独立文件也避免给 turn-verdict 的消费者加字段。全部 try/catch 吞错：观测绝不能让回复出错。开关 <code>SOCRATOPIA_CURSOR_DRIFT=0</code>。冒烟：<code>kb-progress-smoke-test.js</code> 新增 9 项（drift 值 / lagging 标志 / rail 留痕 / 看门狗行与命令 / 干净轮清零后不再告警）。</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section id="r2">
+  <div class="sec-head"><span class="sec-num">§5</span><h2>R2 · 一劳永逸：让「模型自报进度」从架构上消失</h2></div>
+
+  <p class="lede">R0/R1 都还在「模型会健忘、会服从错误指令」的前提上打补丁。R2 把前提改掉：<b>进度状态不再经过模型的手</b>。两条路线，A 是 B 的过渡形态。</p>
+
+  <ol class="fix r2">
+    <li>
+      <h4>状态走结构化通道：约束解码替代提示词约定</h4>
+      <p><b>依据：</b>隐藏标记 <code>&lt;!-- kbProgress:{…} --&gt;</code> 本质是「求模型在正文末尾手写一段机器可读的 JSON」——这是提示词工程里最不可靠的一类约定（本场失败率 12/13）。工业界的标准答案是约束解码：OpenAI Structured Outputs 用 JSON Schema 约束模型输出，官方评测从「纯提示词 &lt;40%」提到「接近 100% schema 保真」（依据见 §6-②）。</p>
+      <p><b>怎么做：</b>进度状态从正文隐藏注释迁移到结构化字段——adaptive 家族的提供商若支持 response_format/tool call，直接声明 schema（lastTaughtPage、completedConceptIds、closingQuestionAsked）；不支持的提供商走「第二轮小调用」：主回复结束后，用 M3.1-Flash 把本轮师生往返压成结构化记账记录（约 ¥0.002/轮，与 R1-1 的语义判定可以合并成同一次调用，<b>同样需确认后启用</b>）。隐藏标记保留为降级路径（对齐 thinking-capability 的「全球件为准、内联断言兜底」惯例）。</p>
+      <p><b>代价与风险：</b>改 6 份 module-64092 定义（既有约束，改 LLM 逻辑必须六处同步）；流式体验不变（记账在流结束后）。</p>
+    </li>
+    <li>
+      <h4>推进仲裁器：模型教书、服务器记账，单点决策</h4>
+      <p><b>终态形态：</b>今天「下一步讲什么」分散在四个地方投票——概念游标（kb-progress）、页锚点（page-anchor）、页记忆（l2-window）、显式翻页（learner）——事故就是四个选民各执一票、没有唱票人。R2-B 收成一个<b>推进仲裁器</b>（progression arbiter）：每轮输入四路信号 + lastTaughtPage 硬记录 + drift 指标，输出唯一的「本轮锚点、本轮概念、本轮是否降级」，l2-window 只负责渲染框架，不再各自推导。P1/P3 已经是仲裁器的两个规则（下限规则、滞后降级规则），R2-B 是把它们从散布的补丁收敛成一张可测试的决策表。</p>
+      <p><b>为什么这是「一劳永逸」：</b>互斥不再可能发生——框架里的每一行指令都从同一个决策结果渲染，「概念链」与「页码链」变成同一张表的两个字段，模型永远没有「选边」的机会。新信号（学员情绪、作答质量）进来时只加列、不改结构。</p>
+      <p><b>代价与风险：</b>决策表需要覆盖现有全部边界（下课页、翻页豁免、无正文回退、page-only），工作量集中在把 l2-window 现有分支逐条搬成表驱动——建议等 R0/R1 上线、drift 指标积累两三周真实分布后再动。</p>
+    </li>
+  </ol>
+
+  <div class="card warn">
+    <h4>明确不做：完整 BKT / DKT（深度知识追踪）</h4>
+    <p>完整的 BKT 需要为每个概念标定四个参数（先验、学习率、失误率、猜测率），DKT 需要成规模的作答序列训练——本项目没有标定数据，也没有对应的评估闭环，硬上是过度工程。R1-1 取 BKT 的核心思想（<b>从观察推导、不自报</b>）而不取其模型，这就是够用的甜点。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="research">
+  <div class="sec-head"><span class="sec-num">§6</span><h2>研究依据（外部来源，2026-11-30 核实）</h2></div>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>结论</th><th>用到哪一层</th><th>来源</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono">①</td>
+        <td>BKT 把掌握度建模为隐变量，<b>从学员作答的对错观察中更新</b>——掌握度推导的行业标准是「观察」，不是「自报」。</td>
+        <td>R1-1 观察式记账</td>
+        <td><a href="https://en.wikipedia.org/wiki/Bayesian_knowledge_tracing">Wikipedia: Bayesian knowledge tracing</a>（Corbett &amp; Anderson 1995）</td>
+      </tr>
+      <tr>
+        <td class="mono">②</td>
+        <td>Structured Outputs / function calling 的约束解码把 schema 保真从「纯提示词 &lt;40%」提到官方评测 100%；提示词式格式约定统计上不可靠。</td>
+        <td>R2-A 结构化通道（也解释 12/13 missing_marker 的必然性）</td>
+        <td><a href="https://openai.com/index/introducing-structured-outputs-in-the-api/">OpenAI: Introducing Structured Outputs</a>；<a href="https://developers.openai.com/api/docs/guides/structured-outputs">OpenAI API 文档: Structured Outputs</a></td>
+      </tr>
+      <tr>
+        <td class="mono">③</td>
+        <td>双写（dual-write）必然漂移；标准解法是写入只进一个地方（outbox），其余视图全部派生，外加对账。</td>
+        <td>R1-2 progress.md 改服务端投影</td>
+        <td><a href="https://microservices.io/patterns/data/transactional-outbox.html">microservices.io: Transactional outbox pattern</a></td>
+      </tr>
+      <tr>
+        <td class="mono">④</td>
+        <td>护栏应写在代码里：output rails 在模型输出到达用户前校验、过滤、修改、阻断——与本项目 citation-normalizer / reply-sanitizer 同构。</td>
+        <td>R0-1 输出轨补问句</td>
+        <td><a href="https://docs.nvidia.com/nemo/guardrails/about-nemo-guardrails-library/rail-types">NVIDIA NeMo Guardrails: Rail Types</a></td>
+      </tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="roadmap">
+  <div class="sec-head"><span class="sec-num">§7</span><h2>路线图、成本与取舍</h2></div>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>项</th><th>状态</th><th>成本</th><th>下一步动作</th></tr></thead>
+    <tbody>
+      <tr class="done"><td class="mono">P3 锚点硬下限</td><td><span class="tag good">已落地</span></td><td>免费</td><td>重启应用即生效；观察一轮真实课堂</td></tr>
+      <tr class="done"><td class="mono">P1 滞后降级</td><td><span class="tag good">已落地</span></td><td>免费</td><td>同上；laggingCard 已进 meta，随时可接日志</td></tr>
+      <tr class="done"><td class="mono">R0-3 对账工具</td><td><span class="tag good">已落地</span></td><td>免费</td><td>tools/repair-concept-cursor.js + 30 项冒烟已过；本场 282 → 299_用户自定义异常类 已修复（备份在 .repair-backup/）</td></tr>
+      <tr class="done"><td class="mono">R0-2 推导 marker</td><td><span class="tag good">已落地</span></td><td>免费</td><td>deriveMarkerFromReply 已接入 commitAssistantProgress；回讲不推导（页码绝不回走）；SOCRATOPIA_DERIVED_MARKER=0 可关；冒烟已过</td></tr>
+      <tr class="done"><td class="mono">R0-1 输出轨补问句</td><td><span class="tag good">已落地</span></td><td>免费</td><td>SSE 流尾补概念卡自测题；滞后 / 已点名 / 下课不补；SOCRATOPIA_QUESTION_RAIL=0 可关；冒烟已过</td></tr>
+      <tr class="done"><td class="mono">R1-3 drift 看门狗</td><td><span class="tag good">已落地</span></td><td>免费</td><td>每轮一行 logs/cursor-drift.jsonl；连续 3 轮异常 ⇒ 告警 + 对账命令；SOCRATOPIA_CURSOR_DRIFT=0 可关；冒烟已过</td></tr>
+      <tr class="done"><td class="mono">R1-1 观察式记账</td><td><span class="tag good">关键词通道已落地</span></td><td>关键词免费；<b>语义判定约 ¥0.002/轮，需确认后启用</b></td><td>关键词通道已上线（SOCRATOPIA_ANSWER_CHANNEL=0 可关）；语义通道（M3.1-Flash）未实现，确认后先小样 3~6 轮</td></tr>
+      <tr class="done"><td class="mono">R1-2 progress.md 投影</td><td><span class="tag good">头部已落地</span></td><td>免费</td><td>end-class-commit 头部三字段服务器渲染、模型叙事保留、无 state 退回原文；「每轮全量只读投影」留给 R2</td></tr>
+      <tr><td class="mono">R2-A 结构化通道</td><td><span class="tag bad">等 R1 稳定</span></td><td>小调用约 ¥0.002/轮（与 R1-1 可合并），需确认</td><td>改 6 份 module-64092 定义；隐藏标记留作降级</td></tr>
+      <tr><td class="mono">R2-B 推进仲裁器</td><td><span class="tag bad">等 drift 数据</span></td><td>免费</td><td>积累 2–3 周 drift 分布后，把 l2-window 分支收敛成决策表</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="quote">取舍原则：每一层都回答「如果上一层没拦住呢」。P1/P3 已经让回讲到不了学员；R0 让死锁现场可修；R1 让死锁少见且可见；R2 让互斥在结构上不可能。花钱买语义判定之前，先把免费的都做掉。</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="glossary">
+  <div class="sec-head"><span class="sec-num">§8</span><h2>术语表</h2></div>
+  <p>正文中的术语带虚线下划线，悬停（或键盘聚焦）可见三段式注释：<b>背景</b>（为什么存在）｜<b>可做</b>（谁能动它）｜<b>作用</b>（弄错的后果）。</p>
+  <div id="glossary-table"></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  Socratopia · 推进链路加固方案 · 2026-11-30 ｜ 姊妹篇：<a href="2026-11-30-回讲事故-概念队列死锁与页锚点互斥.html">回讲事故调查</a> ｜ 证据副本：tmp/classroom-incident/ ｜ 落地补丁：lib/progress/kb-progress.js · lib/adaptive/l2-window.js（+ 冒烟第 10 节）
+</div></footer>
+
+<script>
+(function(){
+  var GLOSSARY = {
+    '推进链路': ['从「学员在哪」到「本轮讲什么」的整条决策链：page-anchor → l2-window 锚点 → 窗口 → 框架 → 模型 → kb-progress 记账 → 下一轮锚点。', '本方案所有补丁与工具都作用在这条链的某一环上。', '链上任意一环各说各话就会出现互斥指令——回讲事故就是概念链与页码链互斥的产物。'],
+    '锚点硬下限': ['P3 补丁：锚点不许低于服务器已验证的教到页（lastTaughtPage），快照桥每轮把这个值带给 l2-window。', '学习者显式翻页永远豁免；下限被已加载窗口末页夹住，不会推出窗口。', '没有它，模型引用一次旧页码，页记忆就把锚点「合法」拖回旧页——回讲事故的最后一环。'],
+    'lastTaughtPage': ['进度状态里「已验证教到第几页」的硬记录，只在 marker 校验通过时更新。', 'kb-progress 记账路径可写；P3 起快照桥携带它做锚点下限。', '它是最可信的进度信号；接不进锚点公式时（事故前），95 的硬记录挡不住锚点回 88。'],
+    '阅读快照桥': ['上一轮 kb-progress 经 global.__READING_SNAPSHOT_CACHE__ 留给下一轮 l2-window 的权威窗口缓存，30 分钟过期。', 'P3 起写入 {startPage, endPage, lastTaughtPage}；记账前写旧值、成功后覆写新值，marker 被拒也不断桥。', '桥断或字段缺失时锚点只剩窗口起点（保守偏旧），这是事故里锚点恒为 88 的原因。'],
+    '滞后降级': ['P1 补丁：概念游标首页落后锚点超过 1 页（laggingCard=true）⇒ 本轮框架降级为按页推进。', '不钉概念、不嵌概念问句、不给旧卡要点；明说「概念队列落后于页码，不要回头讲旧卡」。', '没有它，模型会服从冻结游标回讲旧页——事故的直接动作；降级后概念检查本轮不成立，队列等修复工具追上。'],
+    '概念游标': ['kb-progress 认定的「当前概念」（activeConceptId），决定框架的唯一知识点与收尾问句。', 'initialQueueIndex 每轮定位；概念检查凑满两次才前进；R0-3 对账工具可手动修复。', '检查规则与教学现实脱节时游标冻结——本场 13 轮冻在 282_一次性读取全部文件行（p.89）。'],
+    'kbProgress 标记': ['导师回复末尾应追加的隐藏进度注释，服务端凭它记教学账。', 'commitAssistantProgress 校验并提交；R2-A 计划用结构化通道替代它。', '提示词式格式约定统计上不可靠：本场 12/13 轮没写 ⇒ missing_marker ⇒ 整轮账作废。'],
+    'missing_marker': ['模型没写 kbProgress 标记时记账路径的拒签原因。', 'R0-2（已落地）改为「服务器推导保守 marker 再校验」，不再整轮丢弃；推导不出来才维持原拒签。', '它让模型一次健忘传导成整条链的信息倒退：硬状态不动、快照桥没新值、下限停在旧位置。'],
+    '输出轨': ['output rail：模型输出到达学员之前，服务器做的校验/修改/兜底（NeMo Guardrails 的同名概念）。', '本项目先例：citation-normalizer（引用形状改写）、reply-sanitizer（几何切割）；R0-1 补问句是第三次应用。', '把「必须遵守的格式」从提示词搬进代码，失败率从统计必然降为接近零。'],
+    '收尾问句': ['导师回复的最后一句，按规定是本轮唯一的检查问题且要点名概念。', 'finalQuestionTail 提取它判定概念绑定；R0-1（已落地）在缺失时由服务器兜底补写概念卡自测题。', '多问（multi_question）或不点名都让本轮检查作废：本场 13 轮全部 question_concept_unbound。'],
+    '对账工具': ['tools/repair-concept-cursor.js（R0-3，已实现并于 2026-11-30 修复本场）：对比 progress_state、概念卡页码，把冻结游标追到已验证进度。', '默认 dry-run 只诊断；--apply 才写盘且先备份到 .repair-backup/；只前进到 lastTaughtPage，绝不补记 completedConceptIds。', 'P1/P3 防住回讲但游标仍冻着；没有对账，死锁状态要等它自己解开——通常等不到。'],
+    '观察式记账': ['R1-1：概念是否掌握从学员作答内容推导（关键词命中，可选语义判定），与「问句点名」并列成双通道。', '关键词通道免费；语义判定走 M3.1-Flash 约 ¥0.002/轮，按成本护栏需确认后启用。', '自报式记账把最不可靠的组件（模型）放在记账关键路径上；观察式把它挪开。'],
+    'BKT': ['Bayesian Knowledge Tracing：教育数据挖掘 30 年主线，把掌握度建模为隐变量，从学员作答对错中贝叶斯更新。', '本方案只取其「从观察推导、不自报」的思想（R1-1），不上完整模型。', '完整 BKT 需为每概念标定四个参数，本项目无标定数据——硬上是过度工程（故明确不做）。'],
+    'dual-write': ['同一个事实由两个写入方各写一份（progress.md 由模型写、progress_state 由服务器写），漂移无人对账。', 'R1-2（头部已落地）把页码与对账行收归服务器渲染，模型叙事保留；全量只读投影留 R2。', '事故里笔记说 282-284 已掌握、机器账没记——两份真相分裂，模型信错那份。'],
+    '单一真相': ['single source of truth：每个事实只有一个可写来源，其余全是派生物。', '进度的事实源 = progress_state.json（仅服务器记账路径可写）。', '违背它就得持续对账；教育场景没有自动对账，漂移只能靠学员抗议暴露。'],
+    '事务性 outbox': ['微服务模式：写入与事件先落同一个库，再由 relay 派发，杜绝「库改了、消息丢了」的双写不一致。', 'R1-2 的同构参照：状态落账与投影渲染同源。', '（microservices.io 模式目录，2026-11-30 核实。）'],
+    'drift 指标': ['游标页与已验证教到页的差值（laggingCard 的连续形态），R1-3（已落地）每轮写进 logs/cursor-drift.jsonl。', '连续 3 轮滞后或记账失败 ⇒ 看门狗告警 + watchdog 行 + 打印对账命令；干净一轮清零。', '本场死锁持续两小时无告警——学员抗议成了唯一告警通道；drift 让它变成日志里的一行。'],
+    '结构化输出': ['Structured Outputs / function calling：用 JSON Schema 约束解码模型输出，官方评测 schema 保真近 100%。', 'R2-A 用它替代隐藏标记；不支持的提供商走第二轮小调用。', '对照组是纯提示词约定（<40%）——正是 kbProgress 标记 12/13 失败的同类机制。'],
+    '推进仲裁器': ['R2-B 终态：每轮把概念游标、页锚点、页记忆、翻页意图四路信号收进一张决策表，输出唯一「锚点/概念/是否降级」。', 'P1/P3 是它的前两条规则；l2-window 退化为纯渲染。', '没有仲裁者时四个选民各执一票，互斥指令每轮并列进提示词——事故的结构性根因。'],
+    '页记忆': ['从对话历史里导师引用过的页码推出的软信号（historyPageMemory），每轮尝试把锚点向前推。', 'P3 起它被硬下限约束：只能前进，不许拖回已验证进度之前。', '它本是单向棘轮，但棘轮基线是软信号——模型引用一次旧页码，棘轮就「合法」回落（事故 T10）。'],
+    '页锚点': ['框架认定的「学习者此刻在第几页」，决定窗口位置与必引页。', 'page-anchor 多源取最小；l2-window 叠加页记忆与 P3 硬下限。', '锚点回落则整个窗口回退并注入旧页原文——导师名正言顺地重讲。'],
+    '成本护栏': ['项目硬性约定：按量付费接口先估算再确认；>¥20 或单条 >¥1 一律先问；不知道单价不许开跑。', 'R1-1 语义判定与 R2-A 小调用（约 ¥0.002/轮）都标注「需确认后启用」。', '防止「顺手加一组消融」式花费；本方案所有付费项默认关闭。'],
+    'M3.1-Flash': ['MiniMax-M3.1-Flash：项目成本护栏指定的便宜档 LLM（¥1/M 输入 + ¥4/M 输出，2026-11-03 官方定价）。', 'R1-1 语义判定、R2-A 记账小调用的候选模型。', '用它做每轮判定约 ¥0.002/轮，一场 26 轮课堂约 ¥0.05——但仍需先确认再启用。']
+  };
+
+  var pop = document.createElement('div');
+  pop.className = 'term-pop';
+  pop.setAttribute('role', 'tooltip');
+  document.body.appendChild(pop);
+  var popOwner = null;
+
+  function showTerm(el){
+    var key = el.dataset.term;
+    var e = GLOSSARY[key];
+    if(!e) return;
+    pop.innerHTML = '<div class="tp-title">' + key + '</div>' +
+      '<div class="tp-row"><span class="tp-k">背景</span><span>' + e[0] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">可做</span><span>' + e[1] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">作用</span><span>' + e[2] + '</span></div>';
+    pop.dataset.open = '1';
+    var r = el.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(12, r.left + r.width/2 - pw/2), window.innerWidth - pw - 12);
+    var top = r.bottom + 8;
+    if(top + ph > window.innerHeight - 10) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(10, top) + 'px';
+    popOwner = el;
+    pop.id = 'term-pop-live';
+    el.setAttribute('aria-describedby', 'term-pop-live');
+  }
+  function hideTerm(){
+    pop.dataset.open = '0';
+    if(popOwner) popOwner.removeAttribute('aria-describedby');
+    popOwner = null;
+  }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t !== popOwner) showTerm(t);
+  });
+  document.addEventListener('mouseout', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t === popOwner) hideTerm();
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t) showTerm(t);
+  });
+  document.addEventListener('focusout', hideTerm);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') hideTerm(); });
+  window.addEventListener('scroll', hideTerm, {passive:true});
+
+  (function renderGlossary(){
+    var rows = Object.keys(GLOSSARY).map(function(k){
+      var e = GLOSSARY[k];
+      return '<tr><td><b>' + k + '</b></td><td>' + e[0] + '</td><td>' + e[1] + '</td><td>' + e[2] + '</td></tr>';
+    }).join('');
+    document.getElementById('glossary-table').innerHTML =
+      '<div class="table-wrap"><table><thead><tr><th>术语</th><th>背景</th><th>可做</th><th>作用</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  })();
+
+  (function annotate(){
+    var keys = Object.keys(GLOSSARY).sort(function(a,b){ return b.length - a.length; });
+    var used = Object.create(null);
+    var root = document.querySelector('main');
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentElement;
+        if(!p) return NodeFilter.FILTER_REJECT;
+        if(p.closest('pre, code, script, style, .term, .no-annotate, .mono, .table-wrap, .tag, td')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){
+      var text = node.nodeValue, frag = document.createDocumentFragment(), guard = 0;
+      while(text && guard++ < 24){
+        var best = null, bestIdx = Infinity;
+        for(var i = 0; i < keys.length; i++){
+          var k = keys[i];
+          if(used[k]) continue;
+          var idx = text.indexOf(k);
+          if(idx >= 0 && idx < bestIdx){ bestIdx = idx; best = k; }
+        }
+        if(!best) break;
+        if(bestIdx > 0) frag.appendChild(document.createTextNode(text.slice(0, bestIdx)));
+        var span = document.createElement('span');
+        span.className = 'term';
+        span.tabIndex = 0;
+        span.dataset.term = best;
+        span.textContent = best;
+        frag.appendChild(span);
+        used[best] = true;
+        text = text.slice(bestIdx + best.length);
+      }
+      if(frag.childNodes.length){
+        if(text) frag.appendChild(document.createTextNode(text));
+        node.parentNode.replaceChild(frag, node);
+      }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

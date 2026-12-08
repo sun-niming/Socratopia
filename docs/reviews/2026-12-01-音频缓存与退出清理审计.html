@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音频缓存与退出清理审计（2026-12-01）</title>
+<meta name="description" content="重启后播放器消失但音频缓存未清：退出进程逻辑审计（before-quit 死代码）+ 两层音频缓存实测（磁盘 tts-cache 44MB / IndexedDB 957MB）+ 遗漏清单与分层修复方案。">
+<style>
+:root{
+  --r-bg:#faf7f0; --r-card:#fffdf8; --r-ink:#1c1a15; --r-ink-2:#4b463a; --r-muted:#6d6557;
+  --r-line:#e5decd; --r-line-2:#cdc3ad; --r-accent:#6b4423; --r-accent-2:#8a5a34;
+  --r-tint:#f2e9d8; --r-good:#2f6b47; --r-bad:#a33a2b; --r-warn:#9a6a00;
+  --r-mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  --r-sans:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--r-bg);color:var(--r-ink);font-family:var(--r-sans);font-size:15.5px;line-height:1.8;letter-spacing:.004em;-webkit-font-smoothing:antialiased}
+a{color:var(--r-accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--r-accent) 35%,transparent)}
+a:hover{color:var(--r-accent-2);border-bottom-color:currentColor}
+h1,h2,h3,h4{margin:0;font-weight:660;letter-spacing:-.012em;line-height:1.25}
+p{margin:0}
+code{font-family:var(--r-mono);font-size:.88em;background:var(--r-tint);border:1px solid var(--r-line);border-radius:4px;padding:.06em .34em;white-space:nowrap}
+.wrap{width:min(1080px,100% - 56px);margin-inline:auto}
+@media (max-width:640px){.wrap{width:calc(100% - 32px)}}
+.topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--r-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--r-line)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:660;white-space:nowrap}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--r-warn);box-shadow:0 0 0 4px color-mix(in srgb,var(--r-warn) 14%,transparent)}
+.brand small{font-weight:500;color:var(--r-muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:6px 10px;border:none;border-radius:8px;color:var(--r-ink-2);font-size:13px}
+.nav a:hover{background:var(--r-tint);color:var(--r-accent)}
+header.hero{padding:56px 0 34px;border-bottom:1px solid var(--r-line)}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--r-warn);font-weight:660;margin-bottom:14px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--r-warn)}
+h1{font-size:clamp(26px,4.2vw,38px);max-width:22em}
+.hero .sub{margin-top:14px;color:var(--r-ink-2);max-width:56em;font-size:16px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;color:var(--r-muted);font-size:13px}
+.meta-row b{color:var(--r-ink-2);font-weight:600}
+main{padding:38px 0 70px}
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-num{font-family:var(--r-mono);font-size:12px;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 7px;white-space:nowrap}
+h2{font-size:22px}
+h3{font-size:16.5px;margin:26px 0 8px}
+.lede{font-size:16.5px;color:var(--r-ink);max-width:52em}
+section p + p{margin-top:.7em}
+.card{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.card.bad{border-left:4px solid var(--r-bad)}
+.card.good{border-left:4px solid var(--r-good)}
+.card.warn{border-left:4px solid var(--r-warn)}
+.card h4{font-size:14.5px;margin-bottom:8px}
+.table-wrap{overflow-x:auto;border:1px solid var(--r-line);border-radius:12px;background:var(--r-card);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--r-line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;color:var(--r-muted);font-weight:660;background:color-mix(in srgb,var(--r-tint) 55%,var(--r-card));white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono,.mono{font-family:var(--r-mono);font-size:12.5px;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--r-bad) 7%,var(--r-card))}
+tr.done td{background:color-mix(in srgb,var(--r-good) 6%,var(--r-card))}
+.tag{display:inline-block;font-size:11px;font-weight:660;letter-spacing:.05em;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.tag.bad{background:color-mix(in srgb,var(--r-bad) 12%,var(--r-card));color:var(--r-bad);border:1px solid color-mix(in srgb,var(--r-bad) 30%,transparent)}
+.tag.good{background:color-mix(in srgb,var(--r-good) 12%,var(--r-card));color:var(--r-good);border:1px solid color-mix(in srgb,var(--r-good) 30%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--r-warn) 12%,var(--r-card));color:var(--r-warn);border:1px solid color-mix(in srgb,var(--r-warn) 30%,transparent)}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+@media (max-width:860px){.layers{grid-template-columns:1fr}}
+.layer{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:16px 18px}
+.layer h4{font-size:15px;margin-bottom:6px}
+.layer .when{font-size:12px;color:var(--r-muted);margin-bottom:8px}
+.layer ul{margin:0;padding-left:18px;font-size:13.5px}
+.layer li{margin:4px 0}
+.quote{border-left:3px solid var(--r-line-2);padding:6px 14px;color:var(--r-ink-2);margin:12px 0;font-size:14px;background:color-mix(in srgb,var(--r-tint) 45%,transparent);border-radius:0 8px 8px 0}
+pre.code{background:#241f18;color:#f2e9d8;border-radius:12px;padding:14px 18px;font-family:var(--r-mono);font-size:12.5px;line-height:1.65;overflow-x:auto;margin:12px 0;white-space:pre-wrap;word-break:break-all}
+pre.code .cm{color:#a89984}
+ol.fix{counter-reset:fix;list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+ol.fix>li{counter-increment:fix;background:var(--r-card);border:1px solid var(--r-line);border-radius:12px;padding:14px 18px 14px 62px;position:relative}
+ol.fix.p0>li::before{content:"P0." counter(fix)}
+ol.fix.p1>li::before{content:"P1." counter(fix)}
+ol.fix.p2>li::before{content:"P2." counter(fix)}
+ol.fix.p3>li::before{content:"P3." counter(fix)}
+ol.fix.p4>li::before{content:"P4." counter(fix)}
+ol.fix>li::before{position:absolute;left:12px;top:15px;font-family:var(--r-mono);font-size:12px;font-weight:700;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 6px}
+ol.fix h4{font-size:14.5px;margin-bottom:4px}
+.term{border-bottom:1px dashed var(--r-accent);cursor:help;color:inherit}
+.term-pop{position:fixed;z-index:100;max-width:340px;background:#241f18;color:#f2e9d8;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(28,26,21,.28);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.term-pop[data-open="1"]{opacity:1;transform:none}
+.tp-title{font-weight:700;margin-bottom:6px;color:#ffd9a0}
+.tp-row{display:grid;grid-template-columns:34px 1fr;gap:8px;margin-top:4px}
+.tp-k{color:#a89984;font-weight:600}
+footer{border-top:1px solid var(--r-line);padding:26px 0 46px;color:var(--r-muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Socratopia · 缓存审计 <small>CACHE AUDIT</small></div>
+  <nav class="nav">
+    <a href="#overview">总览</a><a href="#player">播放器</a><a href="#exit">退出逻辑</a><a href="#inventory">缓存全景</a><a href="#gaps">遗漏清单</a><a href="#plan">修复方案</a><a href="#glossary">术语表</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">2026-12-01 · 重启后播放器消失但缓存未清</div>
+  <h1>音频缓存与退出清理审计</h1>
+  <p class="sub">起因：重启后对话右上角的播放器消失了，但音频缓存没有被清掉。结论先行——<b>播放器消失是预期行为</b>（纯内存单例），<b>缓存未清是真问题</b>：应用有两层音频缓存（磁盘 44 MB + IndexedDB 957 MB），唯一的退出清理代码在 <code>main.js</code> 的 <code>before-quit</code> 里被 <code>if (false)</code> 写死禁用，此外删除会话/世界也不联动清理，缓存只增不减。</p>
+  <div class="meta-row">
+    <span>审计日期 <b>2026-12-01</b></span>
+    <span>磁盘实测 <b>tts-cache 44 MB / IndexedDB 957 MB</b></span>
+    <span>退出清理 <b>存在但被禁用（死代码）</b></span>
+    <span>当日落地 <b>tts-cache 清扫（TTL 1 天 + 每小时）+ 播放器常驻与无缓存重生成</b>（<a href="2026-12-01-音频缓存清理与播放器常驻执行记录.md">执行记录</a>）</span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="overview">
+  <div class="sec-head"><span class="sec-num">§1</span><h2>总览：一句话结论与证据链</h2></div>
+
+  <p class="lede">播放器消失与缓存未清是<b>两件独立的事</b>：前者是设计使然（播放状态从来不持久化），后者是清理链路整体缺失（退出清理被禁用、没有 TTL/LRU、删除不联动）。两者叠加产生的观感是「播放器没了，缓存却留下了」，但修复只针对后者。</p>
+
+  <div class="layers">
+    <div class="layer">
+      <h4>① 播放器消失 <span class="tag good">预期行为</span></h4>
+      <div class="when">重启即空，不是 bug</div>
+      <ul>
+        <li>voicePlayer 是渲染进程内存单例（chunk <code>4137-*.js</code>），trackId、播放状态、Blob URL 全在内存</li>
+        <li>重启后必然为空 → 顶栏播放器隐藏</li>
+        <li>回放入口（消息气泡上的回放按钮）靠消息上的 audioCachedAt 标记，重启后仍在、仍可播</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <h4>② 磁盘 tts-cache <span class="tag bad">永不清理</span></h4>
+      <div class="when">44 MB / 36 个 wav / 6-20 → 11-30</div>
+      <ul>
+        <li>群聊语音落盘目录，内容寻址命名</li>
+        <li>唯一清理代码在 before-quit，被 <code>if (false)</code> 禁用（main.js:35938-35943）</li>
+        <li>无 TTL、无 LRU、无 DELETE 接口</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <h4>③ IndexedDB 语音库 <span class="tag bad">只增不减</span></h4>
+      <div class="when">957 MB blob / 6-04 起累积</div>
+      <ul>
+        <li>课堂回放音频的唯一存储（socratopia-voice-cache）</li>
+        <li>仅「当前会话」有手动清除按钮</li>
+        <li>删除会话/世界/档案不联动 → 孤儿条目永久滞留</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card warn">
+    <h4>证据链（全部已核验）</h4>
+    <p>① 退出逻辑：根 <code>main.js:35934-35955</code> 逐行读完，并用 <code>grep</code> 确认 <code>resources/app.asar</code> 内运行时与工作副本一致（<code>tts-cache</code> 全仓仅 1 处匹配，即那段死代码）。② 缓存路径：<code>PROJECT_ROOT = getUserDataPath() = &lt;userData&gt;/project-data</code>（main.js:34635-34638、35531），故真实缓存目录为 <code>C:\Users\ASUS\AppData\Roaming\socratopia\project-data\tts-cache</code>。③ 写入方：群聊路由的 _ttsS（<code>resources/server/.next/server/app/api/groupchat/route.js</code>）；读取方：<code>/api/tts-audio</code>（仅 GET）。④ IndexedDB：前端 <code>page-87daa6ca210ab9dc.js</code> 中的 <code>indexedDB.open("socratopia-voice-cache")</code>，全部 5 个 page bundle 仅此一个库。⑤ 磁盘数字：<code>ls</code>/<code>du</code> 实测，见 §4。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="player">
+  <div class="sec-head"><span class="sec-num">§2</span><h2>播放器为什么消失：内存态与持久态的边界</h2></div>
+
+  <p>语音链路有三种状态，存活周期各不相同。重启只清第一种，后两种原样保留——这正是「播放器消失但缓存还在」的完整解释：</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>状态</th><th>载体</th><th>重启后</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><b>播放状态</b>（正在播哪条、进度、暂停）</td><td class="mono">内存（voicePlayer 单例）</td><td><span class="tag good">消失 · 预期</span></td><td>顶栏播放器、加载动画、错误态全在这里；从不持久化</td></tr>
+      <tr><td><b>课堂回放音频</b>（逐消息录制的帧）</td><td class="mono">IndexedDB socratopia-voice-cache</td><td><span class="tag warn">保留 · 无自动回收</span></td><td>键 <code>${conversationId}:${trackId}</code>，值为音频帧数组；回放按钮靠它播</td></tr>
+      <tr><td><b>群聊语音 wav</b></td><td class="mono">磁盘 project-data/tts-cache</td><td><span class="tag warn">保留 · 无自动回收</span></td><td>内容寻址文件名 <code>c&lt;hash&gt;.wav</code>；经 /api/tts-audio 回读</td></tr>
+      <tr><td><b>audioCachedAt 标记</b></td><td class="mono">会话 JSON（chats/&lt;id&gt;.json）</td><td><span class="tag good">保留 · 持久化</span></td><td>决定气泡上是否渲染回放按钮；与 IndexedDB 条目共生</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>群聊音频的一个特殊处境</h3>
+  <p>群聊的音频 URL 只通过 SSE 的 <code>tts_audio</code> 事件推到渲染进程内存，<b>从不写进</b> <code>groupchat/recent.md</code>（消息行只有 <code>[时间] 名字: 文本</code>）。所以重启之后，磁盘上的 wav 文件已经没有任何界面引用它们——它们唯一的剩余价值是「同一段文本+同一个音色再次合成时命中 hash 免合成」。对群聊来说，这批文件事实上已是孤儿；对课堂来说，IndexedDB 条目仍有回放按钮引用，是活缓存，但只增不减。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="exit">
+  <div class="sec-head"><span class="sec-num">§3</span><h2>退出进程逻辑审计：清理代码存在，但被写死禁用</h2></div>
+
+  <p class="lede">退出链路本身是好的：<code>window-all-closed</code> → <code>app.quit()</code> → <code>before-quit</code> 三件事（杀服务器子进程、删 pid 文件、清 tts-cache）。问题出在第三件——<b>它被 <code>if (false)</code> 包着，永远不会执行</b>。</p>
+
+  <pre class="code"><span class="cm">// main.js:35934-35955（根 main.js，与 resources/app.asar 内运行时一致）</span>
+app.on("window-all-closed", () =&gt; {
+  if (process.platform !== "darwin") app.quit();
+});
+app.on("before-quit", () =&gt; {
+  <span class="cm">// ↓↓↓ 死代码：条件恒为 false，tts-cache 清理永不执行</span>
+  if (false) { try {
+    const ttsCacheDir = path.join(app.getPath("userData"), "project-data", "tts-cache");
+    if (fs.existsSync(ttsCacheDir)) {
+      fs.rmSync(ttsCacheDir, { recursive: true, force: true });
+    }
+  } catch {} }
+  if (serverProcess) { serverProcess.kill(); serverProcess = null; }   <span class="cm">// ← 有效</span>
+  if (!isDev) { /* 删 .server-pid */ }                                  <span class="cm">// ← 有效</span>
+});</pre>
+
+  <h3>退出路径矩阵</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>退出方式</th><th>before-quit 是否触发</th><th>缓存是否被清</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>关窗退出（window-all-closed → quit）</td><td class="mono">是</td><td><span class="tag bad">否（死代码）</span></td></tr>
+      <tr class="hl"><td>自动更新 quitAndInstall</td><td class="mono">是</td><td><span class="tag bad">否（死代码）</span></td></tr>
+      <tr><td>崩溃 / 任务管理器强杀</td><td class="mono">否</td><td><span class="tag bad">否（无兜底）</span></td></tr>
+      <tr><td>下次启动时补偿清理</td><td class="mono">—</td><td><span class="tag bad">不存在（已全文检索确认）</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card bad">
+    <h4>死代码本身就是隐患</h4>
+    <p>即使暂不启用清理，这段 <code>if (false)</code> 也应该删掉或改成可读开关——它给后来者的印象是「退出时会清缓存」，实际上什么都不做。本次审计的起点（「重启后缓存没清」）正是这种印象与现实偏差的直接后果。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="inventory">
+  <div class="sec-head"><span class="sec-num">§4</span><h2>缓存全景与磁盘实测（2026-12-01）</h2></div>
+
+  <p>userData 根为 <code>C:\Users\ASUS\AppData\Roaming\socratopia</code>（<code>app.setName("socratopia")</code>，main.js:35037）。与音频相关的四类存储实测如下：</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>缓存</th><th>位置</th><th>写入方</th><th>现有清理</th><th>实测占用</th></tr></thead>
+    <tbody>
+      <tr class="hl">
+        <td><b>群聊语音 wav</b></td>
+        <td class="mono">project-data\tts-cache</td>
+        <td>群聊路由 _ttsS（调本地 TTS 服务合成后落盘）</td>
+        <td><span class="tag bad">无</span> 唯一清理被 if(false) 禁用；无 TTL/LRU；/api/tts-audio 只有 GET</td>
+        <td class="mono">44 MB · 36 个 wav<br>2026-06-20 → 11-30</td>
+      </tr>
+      <tr class="hl">
+        <td><b>课堂回放音频</b></td>
+        <td class="mono">IndexedDB\<br>http_localhost_13713.*</td>
+        <td>渲染进程 [audio-cache] commit（播放完把录制帧 put 进 audio store）</td>
+        <td><span class="tag warn">仅手动</span> 「清除语音缓存」按钮只清当前会话；删除会话/世界不联动</td>
+        <td class="mono">957 MB blob<br>（leveldb 3.5 MB）<br>2026-06-04 起</td>
+      </tr>
+      <tr>
+        <td><b>HTTP 缓存</b></td>
+        <td class="mono">Cache \ Code Cache</td>
+        <td>Chromium（/api/tts-audio 响应带 max-age=3600）</td>
+        <td><span class="tag good">自动</span> 1 小时过期 + Chromium 自驱逐</td>
+        <td class="mono">6.6 MB + 1.7 MB</td>
+      </tr>
+      <tr>
+        <td><b>TTS 服务侧</b></td>
+        <td class="mono">D:\model_tts\GPT-SoVITS-1007-cu124\...\cache</td>
+        <td>GPT-SoVITS 推理服务（127.0.0.1:8000）</td>
+        <td><span class="tag good">无积压</span> 应用取走音频后自存一份，服务侧无需应用管</td>
+        <td class="mono">0</td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <p>结论：<b>真正失控的是第二层</b>。957 MB 相当于约 950 条消息的音频（每条约 1 MB），从 6 月 4 日累积至今，期间没有任何全局回收。tts-cache 的 44 MB 量级尚小，但机制同样是只增不减。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="gaps">
+  <div class="sec-head"><span class="sec-num">§5</span><h2>遗漏清单：六处未被清理的缓存</h2></div>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>遗漏</th><th>位置/证据</th><th>严重度</th></tr></thead>
+    <tbody>
+      <tr class="hl">
+        <td class="mono">G1</td>
+        <td><b>退出清理死代码</b>：tts-cache 永不清理</td>
+        <td class="mono">main.js:35938-35943 <code>if (false)</code></td>
+        <td><span class="tag bad">高（机制缺失）</span></td>
+      </tr>
+      <tr class="hl">
+        <td class="mono">G2</td>
+        <td><b>IndexedDB 无全局回收</b>：只增不减，已近 1 GB</td>
+        <td class="mono">indexeddb.blob 957 MB；前端无 TTL/LRU/启动清扫</td>
+        <td><span class="tag bad">高（体量最大）</span></td>
+      </tr>
+      <tr class="hl">
+        <td class="mono">G3</td>
+        <td><b>删会话不联动</b>：会话进回收站后，其 IndexedDB 音频成孤儿</td>
+        <td class="mono">page chunk 删除函数 <code>z()</code> 体内只有一个 DELETE fetch，无任何缓存调用；音频清理函数的唯一调用点在「手动清缓存」按钮</td>
+        <td><span class="tag bad">高（持续产生孤儿）</span></td>
+      </tr>
+      <tr>
+        <td class="mono">G4</td>
+        <td><b>删世界不联动</b>：世界删除后，其下所有会话的音频成孤儿</td>
+        <td class="mono">世界删除处理 <code>L</code>：DELETE /api/world + 刷新状态，无音频清理</td>
+        <td><span class="tag warn">中（批量孤儿）</span></td>
+      </tr>
+      <tr>
+        <td class="mono">G5</td>
+        <td><b>端口漂移死数据</b>：IndexedDB 按源隔离，端口一变旧库整库失联</td>
+        <td class="mono">端口冲突时会换随机端口并改写 .server-port（main.js:35638-35648）；旧源 <code>http_localhost_*</code> 目录无任何清理</td>
+        <td><span class="tag warn">中（未发生，无兜底）</span></td>
+      </tr>
+      <tr>
+        <td class="mono">G6</td>
+        <td><b>群聊 wav 无持久引用</b>：重启后等同孤儿，只剩重合成命中价值</td>
+        <td class="mono">audioFiles 只走 SSE 内存，不写 groupchat/recent.md</td>
+        <td><span class="tag warn">低（44 MB）</span></td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="card">
+    <h4>两个「不是遗漏」的确认</h4>
+    <p>① HTTP 缓存（6.6 MB）有 1 小时 max-age 与 Chromium 自驱逐，不需要干预。② GPT-SoVITS 服务侧 <code>cache</code> 目录实测为 0，应用取走音频后自存一份，服务侧不构成泄漏。③ 另确认：恢复回收站里的会话后其 IndexedDB 音频仍在（键按会话 id 对得上）——所以 G3 的正确修法是「彻底删除时才清」，见 P2。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="plan">
+  <div class="sec-head"><span class="sec-num">§6</span><h2>修复方案：五层，按改动面从小到大</h2></div>
+
+  <p class="lede">原则：<b>优先改手写安全区（resources/server/ 与 server.js），asar 层最后动</b>。P0/P1 落地后即可止住两处只增不减；P2 消除孤儿来源；P3 补端口漂移兜底；P4 是功能改进，可选。每层独立生效。</p>
+
+  <ol class="fix p0">
+    <li>
+      <h4>tts-cache TTL 清扫（server 端，改动最小，推荐先做）</h4>
+      <p>新增 <code>resources/server/lib/tts-cache-janitor.js</code>：服务器启动时扫 <code>PROJECT_ROOT/tts-cache</code>，删除 mtime 超过 N 天的 wav（默认 7 天；env <code>SOCRATOPIA_TTS_CACHE_TTL_DAYS</code> 覆盖，<code>0</code>=全清，<code>-1</code>=禁用），在 <code>server.js</code> 启动段挂一行。<b>改动面</b>：仅手写区，重启即生效，不动 asar、不重嵌哈希。<b>为什么不是直接启用 before-quit</b>：① 启用要改 main.js + 重打 asar + 重嵌 ELECTRONASAR 哈希；② 退出时同步 rmSync 几十 MB 会拖慢关机；③ 全清不如 TTL——内容寻址缓存在 7 天内仍有重合成命中价值。配套：<code>lib/tts-cache-janitor-smoke-test.js</code>（临时目录造新旧文件，验证 TTL/全清/禁用三态）。顺手把 main.js 的 <code>if (false)</code> 死代码删掉（下次动 asar 时一并）。</p>
+    </li>
+  </ol>
+
+  <ol class="fix p1">
+    <li>
+      <h4>IndexedDB 孤儿回收 + 容量闸（前端，5 bundle 字节同步）</h4>
+      <p>应用启动拿到会话清单后，对 <code>audio</code> store 做两件事：① <b>孤儿回收</b>——key 的 conversationId 既不在现存会话也不在回收站清单里 → 删；② <b>容量闸</b>——估算总大小，超过上限（建议 500 MB）时按最久未回放逐条清。<b>改动面</b>：语音缓存模块（page chunk 中的 S/A/T/E/N 一组函数），<b>五个 page bundle 必须同步修改且保持字节一致</b>（voice-runtime-invariants 冒烟测试卡这一点）。<b>验证</b>：voice-runtime-invariants + 新增针对回收逻辑的 smoke。</p>
+    </li>
+  </ol>
+
+  <ol class="fix p2">
+    <li>
+      <h4>删除联动：彻底删除会话/世界时清音频</h4>
+      <p>① 会话从回收站<b>彻底删除</b>时调用音频清理（键前缀 <code>${convId}:</code> 整段删）——注意是彻底删除而非进回收站，保留「误删恢复后音频还在」的体验；② 删除世界时遍历其会话逐个清。<b>改动面</b>：同 P1 的 5 bundle 同步约束；若回收站清空在服务端做，则需在 /api/conversations 的彻底删除路径加一个「通知前端清缓存」的约定（或前端删除成功后自己清）。</p>
+    </li>
+  </ol>
+
+  <ol class="fix p3">
+    <li>
+      <h4>端口漂移兜底（Electron main）</h4>
+      <p><code>startServerWithPortResilience</code> 决定换端口时（写 .server-port 之前），对旧端口源执行 <code>session.clearStorageData({ origin: "http://localhost:&lt;旧端口&gt;", storages: ["indexdb"] })</code>，避免旧源整库变死数据。<b>改动面</b>：main.js + 重打 asar + <code>tools/patch-asar-integrity.js</code>，可与 P0 的「删死代码」合并成一次 asar 操作。</p>
+    </li>
+  </ol>
+
+  <ol class="fix p4">
+    <li>
+      <h4>（可选）群聊音频引用持久化</h4>
+      <p>把 <code>tts_audio</code> 事件的 audioFile 写进 <code>groupchat/recent.md</code> 行尾或旁挂 manifest，让重启后群聊消息也能回放——这会把 G6 的「孤儿 wav」变成「活缓存」，也让 P0 的 TTL 清扫更有意义。<b>性质</b>：功能改进而非清理，独立排期。</p>
+    </li>
+  </ol>
+
+  <div class="card good">
+    <h4>已落地（2026-12-01 当日，决策已由 owner 拍板）</h4>
+    <p>① P0 按「TTL 1 天 + 启动后每小时核算一次」落地为 <code>lib/tts-cache-janitor.js</code>（server 手写区，不动 asar）；② 播放器按「常驻 + 点击无音频时走正常注入流程重生成」落地于五个 page bundle（新增 <code>regenerateVoiceForMessage</code>，流式中拒绝抢占）；③ 未排期：G2–G5、P4，以及 main.js 死代码的物理删除（并入下次 asar 操作）。改动明细与验证见 <a href="2026-12-01-音频缓存清理与播放器常驻执行记录.md">执行记录</a>。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="glossary">
+  <div class="sec-head"><span class="sec-num">§7</span><h2>术语表</h2></div>
+  <p>正文中的术语首次出现处可悬停查看；此处为全表（背景 / 可做 / 作用）。</p>
+  <div id="glossary-table"></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  音频缓存与退出清理审计 · 2026-12-01 · 证据链：main.js（根工作副本，与 app.asar 一致）/ groupchat &amp; tts-audio 路由 / page-87daa6ca210ab9dc.js / 磁盘实测
+</div></footer>
+
+<script>
+(function(){
+  var GLOSSARY = {
+    "voicePlayer": ["渲染进程里的全局语音播放单例，住在 chunk 4137-*.js，管理 trackId、播放状态机与 Blob URL 生命周期", "播放/暂停/报错/置空，页面通过 el.voicePlayer.* 调用", "它纯内存、不持久化——重启后顶栏播放器消失是预期行为，不是数据丢失"],
+    "tts-cache": ["磁盘目录 <userData>/project-data/tts-cache，群聊语音的内容寻址缓存，文件名是文本+音色的 hash（c<hash>.wav）", "群聊路由 _ttsS 写入、/api/tts-audio 读取（仅 GET，无 DELETE）", "唯一的清理代码被 if(false) 禁用，且重启后群聊无引用指向这些文件——只增不减的事实孤儿"],
+    "socratopia-voice-cache": ["IndexedDB 库名（object store 名 audio），课堂回放音频的唯一存储，键为 conversationId:trackId，值为音频帧数组", "渲染进程播放完写入（commit）、回放按钮读取、手动按钮按会话删除", "无任何全局回收，实测已 957 MB；删除会话/世界不联动会产生永久孤儿"],
+    "audioCachedAt": ["会话 JSON 里 assistant 消息上的时间戳标记，表示该条已有缓存音频", "决定气泡右上角是否渲染回放按钮；提交缓存成功后写入并落盘会话", "清缓存时必须同步清掉它，否则回放按钮会读到空条目报 cache empty"],
+    "before-quit": ["Electron 的退出前事件，app.quit() 与 quitAndInstall 都会触发", "挂进程级清理：杀服务器子进程、删 pid 文件、（本应）清 tts-cache", "其中 tts-cache 清理被 if(false) 写死禁用（main.js:35938-35943），死代码本身误导后来者"],
+    "PROJECT_ROOT": ["Next 服务器的数据根环境变量，打包后等于 <userData>/project-data（main.js:34635-34638、35531）", "服务端一切相对路径（chats、tts-cache、logs 等）的基准", "搞错它会找错缓存位置——tts-cache 真实路径由它决定"],
+    "app.asar": ["Electron 运行时包，dist-electron/main.js 是根 main.js 的运行副本", "改 Electron 主进程逻辑必须重打包并用 tools/patch-asar-integrity.js 重嵌哈希", "只改根 main.js 不影响正在运行的程序——所以能改 server 手写区的方案优先于动 asar"],
+    "chat-trash": ["会话软删除机制：chats/<id>.json 移入 chats/.trash/，误删可恢复（lib/chat-trash.js）", "侧栏删除按钮 → DELETE /api/conversations", "删除路径不清理 IndexedDB 音频；恢复后音频因键未变仍可用，所以正确修法是彻底删除时才清"],
+    "端口漂移": ["服务器端口优先复用 .server-port 里的上次值，冲突时换随机端口并改写该文件（main.js:35633-35648）", "端口复用保证 IndexedDB 源（http_localhost_<port>）稳定", "一旦换端口，旧源的整个 IndexedDB（含全部回放音频）失联成死数据，且无任何清理——需要 main 进程兜底"],
+    "voice-runtime-invariants": ["语音运行时不变量冒烟测试，要求 5 个 page bundle 的三段语音区域字节一致", "改前端语音/缓存代码时必须五个 bundle 同步改", "漏改一个 bundle 测试即失败——这是 P1/P2 的主要成本来源"],
+    "内容寻址缓存": ["用内容 hash 做文件名的缓存：同文本+同音色再次合成直接命中旧文件", "_ttsK 对 cacheKeyParts 做 djb2 hash 得 c<hash> 文件名", "清理它的代价只是失去重合成加速，不伤任何功能——所以 TTL 清扫是安全的"],
+    "[audio-cache] commit": ["播放完成后把录制帧写入 IndexedDB 的动作（前端 S 函数 put），成功后回写 audioCachedAt", "失败只 console.error，渲染进程控制台用户不可见", "静默失败会导致消息有 audioCachedAt 但缓存为空，回放报 cache empty"],
+    "infer_classic_stream": ["本地 GPT-SoVITS 服务（127.0.0.1:8000）的流式合成端点，课堂语音直调它、绕过 Next 服务器", "前端分帧接收、逐帧播放、逐帧录制", "服务侧 cache 目录实测为空，音频资产全在应用侧两层缓存里"],
+    "quitAndInstall": ["自动更新下载完成后重启安装的路径，同样触发 before-quit", "更新重启", "即使启用了退出清理，崩溃/强杀也不会触发——启动时补偿清理（P0/P1）才是真正的兜底"]
+  };
+
+  var pop = document.createElement('div');
+  pop.className = 'term-pop';
+  document.body.appendChild(pop);
+  var popOwner = null;
+
+  function showTerm(el){
+    var key = el.dataset.term;
+    var e = GLOSSARY[key];
+    if(!e) return;
+    pop.innerHTML = '<div class="tp-title">' + key + '</div>' +
+      '<div class="tp-row"><span class="tp-k">背景</span><span>' + e[0] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">可做</span><span>' + e[1] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">作用</span><span>' + e[2] + '</span></div>';
+    pop.dataset.open = '1';
+    var r = el.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(12, r.left + r.width/2 - pw/2), window.innerWidth - pw - 12);
+    var top = r.bottom + 8;
+    if(top + ph > window.innerHeight - 10) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(10, top) + 'px';
+    popOwner = el;
+    pop.id = 'term-pop-live';
+    el.setAttribute('aria-describedby', 'term-pop-live');
+  }
+  function hideTerm(){
+    pop.dataset.open = '0';
+    if(popOwner) popOwner.removeAttribute('aria-describedby');
+    popOwner = null;
+  }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t !== popOwner) showTerm(t);
+  });
+  document.addEventListener('mouseout', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t === popOwner) hideTerm();
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t) showTerm(t);
+  });
+  document.addEventListener('focusout', hideTerm);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') hideTerm(); });
+  window.addEventListener('scroll', hideTerm, {passive:true});
+
+  (function renderGlossary(){
+    var rows = Object.keys(GLOSSARY).map(function(k){
+      var e = GLOSSARY[k];
+      return '<tr><td><b>' + k + '</b></td><td>' + e[0] + '</td><td>' + e[1] + '</td><td>' + e[2] + '</td></tr>';
+    }).join('');
+    document.getElementById('glossary-table').innerHTML =
+      '<div class="table-wrap"><table><thead><tr><th>术语</th><th>背景</th><th>可做</th><th>作用</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  })();
+
+  (function annotate(){
+    var keys = Object.keys(GLOSSARY).sort(function(a,b){ return b.length - a.length; });
+    var used = Object.create(null);
+    var root = document.querySelector('main');
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentElement;
+        if(!p) return NodeFilter.FILTER_REJECT;
+        if(p.closest('pre, code, script, style, .term, .no-annotate, .mono, .table-wrap, .tag, td')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){
+      var text = node.nodeValue, frag = document.createDocumentFragment(), guard = 0;
+      while(text && guard++ < 24){
+        var best = null, bestIdx = Infinity;
+        for(var i = 0; i < keys.length; i++){
+          var k = keys[i];
+          if(used[k]) continue;
+          var idx = text.indexOf(k);
+          if(idx >= 0 && idx < bestIdx){ bestIdx = idx; best = k; }
+        }
+        if(!best) break;
+        if(bestIdx > 0) frag.appendChild(document.createTextNode(text.slice(0, bestIdx)));
+        var span = document.createElement('span');
+        span.className = 'term';
+        span.tabIndex = 0;
+        span.dataset.term = best;
+        span.textContent = best;
+        frag.appendChild(span);
+        used[best] = true;
+        text = text.slice(bestIdx + best.length);
+      }
+      if(frag.childNodes.length){
+        if(text) frag.appendChild(document.createTextNode(text));
+        node.parentNode.replaceChild(frag, node);
+      }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

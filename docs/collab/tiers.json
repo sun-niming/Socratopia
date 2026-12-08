@@ -1,0 +1,59 @@
+{
+  "_comment": "协作分层定义，机器可读。tools/build-collab-pack.js 的 CAPS 表必须与本文件一致；改层先改这里。体积单位 MB。",
+  "updatedAt": "2026-12-08",
+  "singleFileHardCapMb": 90,
+  "singleFileRuntimeCapMb": 100,
+  "tiers": {
+    "l0": {
+      "label": "交接层",
+      "role": "永远随包：规则、任务书、术语表、索引",
+      "maxFiles": 40,
+      "maxBytesMb": 3,
+      "maxFileMb": 2
+    },
+    "l1": {
+      "label": "代码层",
+      "role": "改服务端逻辑/路由/渲染层/补丁",
+      "maxFiles": 9000,
+      "maxBytesMb": 120,
+      "maxFileMb": 90,
+      "requiredBy": ["l2"]
+    },
+    "l2": {
+      "label": "运行时层",
+      "role": "要跑起来、要跑测试：node_modules 打 tar 后按 90 MB 切片",
+      "maxFiles": 40000,
+      "maxBytesMb": 900,
+      "maxFileMb": 90,
+      "volumes": true
+    },
+    "l3": {
+      "label": "资源层",
+      "role": "内容生产、标注、图片语料；按 item 可多选",
+      "maxFiles": 12000,
+      "maxBytesMb": 400,
+      "maxFileMb": 90,
+      "volumes": true,
+      "items": {
+        "ziliao": "资料/ 世界设定证据档案（LF 固定，勿改行尾）",
+        "juese": "角色/ 人设与立绘",
+        "seed": "resources/bundled-content 种子世界与候选头像",
+        "avatars": "resources/server/public/avatars 渲染层头像",
+        "t1": "agent-task-datasets/coding-tasks-2026-11-18/T1-smoke-matrix",
+        "t3": "agent-task-datasets T3 组",
+        "t4": "agent-task-datasets T4 组（含重复的 角色/ 影子副本）"
+      }
+    }
+  },
+  "alwaysExcluded": [
+    "node_modules", ".git", "outputs", "tmp", "win-unpacked", "release", "release-final",
+    "_asar_extracted", ".qctl", ".superpowers", ".claude", ".codex", ".agents",
+    "NVIDIA Corporation", "accounts"
+  ],
+  "secretHandling": {
+    "dropped": ["resources/settings.json", "resources/set.json"],
+    "replacedBy": ["resources/settings.example.json", "resources/set.example.json"],
+    "redactedValues": "<REDACTED>",
+    "scanPatterns": ["sk-", "AQ.", "gh[pousr]_", "xox[baprs]-", "PRIVATE KEY"]
+  }
+}

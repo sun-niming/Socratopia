@@ -1,0 +1,1725 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socratopia 课后笔记 v4 UI 审阅预览（三套方案对比）</title>
+<style>
+  :root, html[data-theme="paper"] {
+    --surface-canvas: #fdfcf8;
+    --surface-raised: #ffffff;
+    --surface-sunken: #f1ebdd;
+    --foreground: #1c1c1c;
+    --text-muted: #7a7266;
+    --border: #e5dfd1;
+    --accent: #4a7fb5;
+    --accent-soft: rgba(74, 127, 181, 0.14);
+  }
+  html[data-theme="socratopia"] {
+    --surface-canvas: #131722;
+    --surface-raised: #1b2130;
+    --surface-sunken: #232a3b;
+    --foreground: #e8ecf4;
+    --text-muted: #94a0b8;
+    --border: #2c3548;
+    --accent: #6ea8fe;
+    --accent-soft: rgba(110, 168, 254, 0.16);
+  }
+  html[data-theme="deep-sea"] {
+    --surface-canvas: #0f1c24;
+    --surface-raised: #162630;
+    --surface-sunken: #1d313d;
+    --foreground: #e4eef2;
+    --text-muted: #8aa4b2;
+    --border: #263e4d;
+    --accent: #4fd1c5;
+    --accent-soft: rgba(79, 209, 197, 0.16);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface-canvas);
+    color: var(--foreground);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    transition: background 180ms ease, color 180ms ease;
+  }
+  .preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface-canvas) 90%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .preview-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .preview-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+  .preview-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+  .preview-btn:hover {
+    border-color: var(--accent);
+  }
+  .preview-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .concept-review__inner {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+</style>
+<style id="variant-style"></style>
+</head>
+<body>
+  <div class="preview-bar">
+    <div class="preview-group" id="variant-switcher">
+      <span class="preview-label">排版方案</span>
+      <button type="button" class="preview-btn active" data-variant="v1">方案一 · 经典论文</button>
+      <button type="button" class="preview-btn" data-variant="v2">方案二 · 书卷批注</button>
+      <button type="button" class="preview-btn" data-variant="v3">方案三 · 现代极简</button>
+    </div>
+    <div class="preview-group" id="theme-switcher">
+      <span class="preview-label">背景主题</span>
+      <button type="button" class="preview-btn active" data-theme="paper">Paper 浅色</button>
+      <button type="button" class="preview-btn" data-theme="socratopia">问道深色</button>
+      <button type="button" class="preview-btn" data-theme="deep-sea">深海蓝</button>
+    </div>
+  </div>
+
+  <main class="concept-review__body">
+    <div class="concept-review__inner">
+      <div id="note-host"></div>
+    </div>
+  </main>
+
+  <script>
+    const VARIANTS = {"v1": "/* post-class-note-v4.css — the reading and review surface of a 2.0 concept\n * dossier note (design §8).\n *\n * v4.6 (2026-12-07): editorial typography, soft translucent surfaces, crisp\n * disclosure & flashcard review sheet polish — still 100% token-driven\n * (--surface-canvas / --surface-raised / --foreground / --text-muted /\n * --border / --accent / --accent-soft / --surface-sunken) and box-free on\n * the reading canvas so light, paper and dark themes blend seamlessly.\n */\n\n.pcv4 {\n  --pcv4-ink: var(--foreground, var(--text-primary, #1c1c1c));\n  --pcv4-muted: var(--text-muted, var(--muted, #7a7266));\n  --pcv4-line: var(--border, #e5dfd1);\n  --pcv4-accent: var(--accent, #4a7fb5);\n  --pcv4-accent-soft: var(--accent-soft, rgba(74, 127, 181, 0.14));\n  --pcv4-wash: var(--surface-sunken, #f1ebdd);\n  --pcv4-raised: var(--surface-raised, #ffffff);\n  --pcv4-canvas: var(--surface-canvas, #fdfcf8);\n  /* Amber is the one colour not taken from the theme: it marks gaps only. */\n  --pcv4-gap: #a16207;\n  --pcv4-danger: #b91c1c;\n  --pcv4-measure: 700px;\n\n  box-sizing: border-box;\n  height: auto;\n  min-height: 0;\n  overflow: visible;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font-family: var(--font-sans, system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 15.5px;\n  line-height: 1.85;\n  -webkit-font-smoothing: antialiased;\n  text-rendering: optimizeLegibility;\n}\n\n.dark .pcv4 {\n  --pcv4-gap: #d9a441;\n  --pcv4-danger: #f87171;\n}\n\n.pcv4 *,\n.pcv4 *::before,\n.pcv4 *::after {\n  box-sizing: border-box;\n}\n\n.pcv4 ::selection {\n  background: var(--pcv4-accent-soft);\n}\n\n/* ----------------------------------------------------------- reading column */\n\n.pcv4__root {\n  max-width: var(--pcv4-measure);\n  margin: 0 auto;\n  padding: 8px 4px 80px;\n}\n\n.pcv4__body {\n  display: block;\n}\n\n/* ---------------------------------------------------------------- masthead */\n\n.pcv4__masthead {\n  margin: 0 0 34px;\n  padding: 0 0 28px;\n  border-bottom: 1px solid color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n}\n\n.pcv4__title {\n  margin: 0 0 12px;\n  font-size: 26px;\n  font-weight: 700;\n  line-height: 1.32;\n  letter-spacing: -0.015em;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__abstract {\n  margin: 0;\n  max-width: 62ch;\n  font-size: 15.5px;\n  line-height: 1.82;\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n}\n\n.pcv4__abstract p {\n  margin: 0;\n}\n\n.pcv4__start {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin: 16px 0 0;\n  padding: 5px 13px;\n  border: 1px solid color-mix(in srgb, var(--pcv4-accent) 32%, var(--pcv4-line));\n  border-radius: 999px;\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 55%, transparent);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 550;\n  line-height: 1.45;\n  color: var(--pcv4-accent);\n  cursor: pointer;\n  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;\n}\n\n.pcv4__start::after {\n  content: \"\\2192\";\n  font-size: 12px;\n  line-height: 1;\n  transition: transform 160ms ease;\n}\n\n.pcv4__start:hover {\n  background: var(--pcv4-accent-soft);\n  border-color: color-mix(in srgb, var(--pcv4-accent) 60%, var(--pcv4-line));\n}\n\n.pcv4__start:hover::after {\n  transform: translateX(2px);\n}\n\n.pcv4__start:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n/* -------------------------------------------------------- concept sections */\n\n.pcv4__concepts {\n  display: block;\n}\n\n.pcv4__concept {\n  margin-top: 40px;\n  padding-top: 36px;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n  scroll-margin-top: 24px;\n}\n\n.pcv4__concept:first-child {\n  margin-top: 0;\n  padding-top: 0;\n  border-top: 0;\n}\n\n.pcv4__concept-head {\n  margin: 0 0 10px;\n}\n\n.pcv4__concept-title {\n  display: grid;\n  grid-template-columns: 1.5em minmax(0, 1fr);\n  align-items: baseline;\n  column-gap: 8px;\n  margin: 0;\n  font-size: 20px;\n  font-weight: 680;\n  line-height: 1.4;\n  letter-spacing: -0.01em;\n}\n\n.pcv4__concept-num {\n  font-size: 14px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: color-mix(in srgb, var(--pcv4-accent) 78%, var(--pcv4-muted));\n  letter-spacing: 0;\n  text-align: right;\n}\n\n.pcv4 .pcv4__concept-title code {\n  padding: 0;\n  background: none;\n  font-size: 0.92em;\n}\n\n.pcv4__concept-name {\n  min-width: 0;\n}\n\n.pcv4__lead {\n  margin: 0 0 22px;\n  padding-left: calc(1.5em + 8px);\n  font-size: 15.5px;\n  line-height: 1.8;\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n}\n\n.pcv4__lead p {\n  margin: 0;\n}\n\n.pcv4__concept-body {\n  padding-left: calc(1.5em + 8px);\n}\n\n/* ------------------------------------------------------------------- slots */\n\n.pcv4__slots {\n  display: block;\n}\n\n.pcv4__slot {\n  margin: 0 0 26px;\n}\n\n.pcv4__slot:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__slot-label {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  margin: 0 0 9px;\n  font-size: 12px;\n  font-weight: 650;\n  line-height: 1.5;\n  letter-spacing: 0.08em;\n  text-transform: uppercase;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__slot-label::before {\n  content: \"\";\n  width: 2px;\n  height: 11px;\n  border-radius: 2px;\n  background: color-mix(in srgb, var(--pcv4-accent) 65%, var(--pcv4-line));\n}\n\n.pcv4__prose {\n  font-size: 15.5px;\n  line-height: 1.85;\n}\n\n.pcv4__prose p {\n  margin: 0 0 0.72em;\n}\n\n.pcv4__prose p:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__prose ul,\n.pcv4__prose ol {\n  margin: 0 0 0.72em;\n  padding-left: 1.35em;\n}\n\n.pcv4__prose li {\n  margin: 0 0 0.28em;\n}\n\n.pcv4__prose strong {\n  font-weight: 650;\n}\n\n.pcv4__prose a {\n  color: var(--pcv4-accent);\n  text-underline-offset: 3px;\n}\n\n/* steps: numbered by the document's own counter, no dots or chips */\n\n.pcv4__steps {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n  counter-reset: pcv4-step;\n}\n\n.pcv4__step {\n  counter-increment: pcv4-step;\n  display: grid;\n  grid-template-columns: 1.8em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 11px;\n  font-size: 15.5px;\n  line-height: 1.8;\n}\n\n.pcv4__step:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__step::before {\n  content: counter(pcv4-step) \".\";\n  font-size: 13px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: color-mix(in srgb, var(--pcv4-accent) 80%, var(--pcv4-muted));\n  line-height: 2;\n}\n\n.pcv4__step-dot {\n  display: none;\n}\n\n.pcv4__step-text {\n  min-width: 0;\n}\n\n.pcv4__step-text p {\n  margin: 0;\n}\n\n/* code — a quiet translucent wash, not a dark terminal */\n\n.pcv4__code {\n  margin: 0 0 10px;\n  padding: 13px 16px;\n  overflow-x: auto;\n  background: var(--pcv4-wash);\n  background: color-mix(in srgb, var(--pcv4-wash) 65%, transparent);\n  border: 1px solid color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n  border-radius: 8px;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace);\n  font-size: 13px;\n  line-height: 1.65;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__code:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__code--output {\n  border-left: 2.5px solid color-mix(in srgb, var(--pcv4-muted) 55%, transparent);\n  color: var(--pcv4-muted);\n}\n\n.pcv4__example {\n  display: block;\n}\n\n.pcv4__example .pcv4__prose {\n  margin-top: 6px;\n}\n\n.pcv4 :not(pre) > code {\n  padding: 0.12em 0.38em;\n  border-radius: 4px;\n  background: color-mix(in srgb, var(--pcv4-wash) 78%, transparent);\n  font-size: 0.89em;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n}\n\n/* math — rendered by the app's own sanitised markdown + KaTeX pipeline; the\n * plain-text fallback is replaced when the HTML arrives. */\n\n.pcv4__math {\n  margin: 4px 0 10px;\n}\n\n.pcv4__math--block {\n  padding: 6px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich .katex {\n  font-size: 1.04em;\n}\n\n.pcv4__rich .katex-display {\n  margin: 0.5em 0;\n  padding: 4px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich p {\n  margin: 0 0 0.68em;\n}\n\n.pcv4__rich p:last-child {\n  margin-bottom: 0;\n}\n\n/* contrast table — booktabs: balanced rules top/bottom, hairline rows */\n\n.pcv4__compare {\n  width: 100%;\n  margin: 4px 0 0;\n  border-collapse: collapse;\n  border-top: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 35%, var(--pcv4-line));\n  border-bottom: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 35%, var(--pcv4-line));\n  font-size: 14.5px;\n  line-height: 1.72;\n}\n\n.pcv4__compare tbody tr {\n  transition: background 150ms ease;\n}\n\n.pcv4__compare tbody tr:hover {\n  background: color-mix(in srgb, var(--pcv4-wash) 40%, transparent);\n}\n\n.pcv4__compare td {\n  width: 50%;\n  padding: 11px 16px 11px 4px;\n  vertical-align: top;\n  text-align: left;\n}\n\n.pcv4__compare td + td {\n  padding: 11px 4px 11px 16px;\n}\n\n.pcv4__compare tr:not(:last-child) td {\n  border-bottom: 1px solid color-mix(in srgb, var(--pcv4-line) 80%, transparent);\n}\n\n.pcv4__compare-left {\n  color: var(--pcv4-ink);\n  font-weight: 580;\n}\n\n.pcv4__compare-right {\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n}\n\n.pcv4__compare p {\n  margin: 0;\n}\n\n/* quotes — a thin accent rule, nothing boxed */\n\n.pcv4__quote {\n  margin: 0 0 9px;\n  padding: 2px 0 2px 15px;\n  border-left: 2.5px solid color-mix(in srgb, var(--pcv4-accent) 70%, transparent);\n  color: color-mix(in srgb, var(--pcv4-ink) 90%, transparent);\n  font-size: 14.8px;\n  line-height: 1.8;\n}\n\n.pcv4__quote p {\n  margin: 0;\n}\n\n.pcv4__quote p + p {\n  margin-top: 0.65em;\n}\n\n.pcv4__quote:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__misconception .pcv4__prose,\n.pcv4__anchor .pcv4__prose {\n  margin-top: 8px;\n}\n\n.pcv4__voices {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__voice {\n  margin: 0 0 11px;\n}\n\n.pcv4__voice:last-child {\n  margin-bottom: 0;\n}\n\n/* textbook anchor and sources */\n\n.pcv4__meta {\n  font-size: 12.5px;\n  line-height: 1.6;\n  letter-spacing: 0.02em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__anchor > .pcv4__meta {\n  display: inline-block;\n  margin-bottom: 8px;\n  padding: 1px 8px;\n  border-radius: 4px;\n  background: color-mix(in srgb, var(--pcv4-wash) 75%, transparent);\n  font-size: 11.5px;\n  font-weight: 550;\n}\n\n.pcv4__anchor-original {\n  font-size: 14.8px;\n  line-height: 1.8;\n}\n\n.pcv4__anchor-original p {\n  margin: 0 0 0.5em;\n}\n\n.pcv4__anchor-translation {\n  margin-top: 6px;\n  font-size: 14.8px;\n  line-height: 1.8;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__anchor-translation p {\n  margin: 0 0 0.5em;\n}\n\n/* checks — a numbered question, then a quiet disclosure for the answer.\n * Disclosure follows the editorial FAQ pattern: a labelled trigger with a\n * rotating chevron, a hairline rule separating questions, and a lightweight\n * answer sheet that stays in the text flow (no card, no full-width banner). */\n\n.pcv4__checks {\n  display: block;\n}\n\n.pcv4__check {\n  display: grid;\n  grid-template-columns: 2.1em minmax(0, 1fr);\n  column-gap: 10px;\n  padding: 18px 0;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 80%, transparent);\n}\n\n.pcv4__check:first-child {\n  padding-top: 0;\n  border-top: 0;\n}\n\n.pcv4__check:last-child {\n  padding-bottom: 4px;\n}\n\n.pcv4__check-index {\n  padding-top: 3px;\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.75;\n  color: color-mix(in srgb, var(--pcv4-accent) 72%, var(--pcv4-muted));\n}\n\n.pcv4__check-main {\n  min-width: 0;\n}\n\n.pcv4__check-prompt {\n  font-size: 15.5px;\n  font-weight: 600;\n  line-height: 1.75;\n}\n\n.pcv4__check-prompt p {\n  margin: 0;\n}\n\n.pcv4__check-prompt code {\n  font-weight: 500;\n}\n\n.pcv4__review-prompt p {\n  margin: 0;\n}\n\n.pcv4__answer-toggle {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  margin: 11px 0 0;\n  padding: 4px 11px 4px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 999px;\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n  color: var(--pcv4-muted);\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 1.5;\n  cursor: pointer;\n  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;\n}\n\n.pcv4__answer-toggle:hover,\n.pcv4__answer-toggle.is-open {\n  color: var(--pcv4-accent);\n  border-color: color-mix(in srgb, var(--pcv4-accent) 55%, var(--pcv4-line));\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__answer-toggle.is-open {\n  font-weight: 550;\n}\n\n.pcv4__answer-toggle:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__chevron {\n  width: 6px;\n  height: 6px;\n  margin-top: -2px;\n  border-right: 1.4px solid currentColor;\n  border-bottom: 1.4px solid currentColor;\n  transform: rotate(45deg);\n  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.pcv4__answer-toggle.is-open .pcv4__chevron {\n  margin-top: 2px;\n  transform: rotate(225deg);\n}\n\n.pcv4__check-answer {\n  margin-top: 12px;\n  padding: 14px 18px;\n  border: 1px solid color-mix(in srgb, var(--pcv4-line) 65%, transparent);\n  border-left: 2.5px solid var(--pcv4-accent);\n  border-radius: 0 8px 8px 0;\n  background: color-mix(in srgb, var(--pcv4-wash) 55%, transparent);\n  animation: pcv4-reveal 240ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__check-answer[hidden] {\n  display: none;\n}\n\n.pcv4__check-answer-label {\n  margin-bottom: 4px;\n  font-size: 10.5px;\n  font-weight: 650;\n  letter-spacing: 0.14em;\n  text-transform: uppercase;\n  color: var(--pcv4-accent);\n}\n\n.pcv4__check-answer .pcv4__prose {\n  font-size: 14.8px;\n  line-height: 1.8;\n}\n\n.pcv4__check-answer .pcv4__meta {\n  margin-top: 8px;\n}\n\n@keyframes pcv4-reveal {\n  from {\n    opacity: 0;\n    transform: translateY(-4px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n@keyframes pcv4-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes pcv4-sheet-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px) scale(0.985);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0) scale(1);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .pcv4__check-answer,\n  .pcv4__overlay,\n  .pcv4__sheet {\n    animation: none;\n  }\n  .pcv4__chevron,\n  .pcv4__answer-toggle,\n  .pcv4__start,\n  .pcv4__start::after,\n  .pcv4__btn,\n  .pcv4__rate,\n  .pcv4__radio,\n  .pcv4__compare tbody tr {\n    transition: none;\n  }\n}\n\n.pcv4__sources {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__source {\n  display: grid;\n  grid-template-columns: 1.9em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 12px;\n}\n\n.pcv4__source:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__source-num {\n  font-size: 13px;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.95;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body {\n  min-width: 0;\n}\n\n.pcv4__source-body .pcv4__quote {\n  border-left-color: color-mix(in srgb, var(--pcv4-line) 90%, var(--pcv4-muted));\n  font-size: 13.8px;\n  line-height: 1.75;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body .pcv4__quote code {\n  color: var(--pcv4-ink);\n}\n\n/* ------------------------------------------------------- links and gadgets */\n\n.pcv4__link {\n  display: inline;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pcv4-accent);\n  font: inherit;\n  font-size: 13.5px;\n  line-height: inherit;\n  text-decoration: underline;\n  text-decoration-thickness: 1px;\n  text-underline-offset: 3px;\n  cursor: pointer;\n}\n\n.pcv4__link:hover {\n  color: var(--pcv4-accent);\n  opacity: 0.85;\n}\n\n.pcv4__link:disabled {\n  color: var(--pcv4-muted);\n  text-decoration: none;\n  cursor: default;\n  opacity: 1;\n}\n\n.pcv4__link:focus-visible,\n.pcv4__btn:focus-visible,\n.pcv4__rate:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__concept-gaps {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: baseline;\n  gap: 10px;\n  margin: 20px 0 0;\n  padding: 10px 12px;\n  border-top: 1px dashed color-mix(in srgb, var(--pcv4-gap) 40%, var(--pcv4-line));\n  border-radius: 0 0 6px 6px;\n  background: color-mix(in srgb, var(--pcv4-gap) 6%, transparent);\n  font-size: 12.8px;\n  line-height: 1.7;\n  color: var(--pcv4-gap);\n}\n\n.pcv4__concept-error {\n  color: var(--pcv4-danger);\n}\n\n/* ---------------------------------------------------------------- colophon */\n\n.pcv4__colophon {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  margin-top: 56px;\n  padding-top: 24px;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n}\n\n.pcv4__colophon-meta {\n  font-size: 12.8px;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 38px;\n  margin: 0;\n  padding: 7px 18px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  font-size: 13.5px;\n  font-weight: 500;\n  line-height: 1.4;\n  cursor: pointer;\n  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease, opacity 160ms ease;\n}\n\n.pcv4__btn:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 50%, transparent);\n}\n\n.pcv4__btn:active {\n  transform: translateY(0.5px);\n}\n\n.pcv4__colophon .pcv4__btn {\n  border-color: color-mix(in srgb, var(--pcv4-accent) 42%, var(--pcv4-line));\n  color: var(--pcv4-accent);\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 45%, transparent);\n  font-weight: 550;\n}\n\n.pcv4__colophon .pcv4__btn:hover {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__btn--primary {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  color: var(--pcv4-canvas);\n  font-weight: 600;\n}\n\n.pcv4__btn--primary:hover {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  opacity: 0.88;\n}\n\n/* -------------------------------------------------------------- review */\n\n.pcv4__overlay {\n  position: fixed;\n  inset: 0;\n  z-index: 60;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  background: rgba(10, 10, 10, 0.42);\n  backdrop-filter: blur(6px);\n  -webkit-backdrop-filter: blur(6px);\n  animation: pcv4-fade-in 180ms ease-out both;\n}\n\n.pcv4__sheet {\n  width: min(620px, 100%);\n  max-height: 88vh;\n  overflow: auto;\n  padding: 28px 32px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 14px;\n  background: var(--pcv4-raised);\n  color: var(--pcv4-ink);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);\n  animation: pcv4-sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__sheet-title {\n  margin: 0 0 16px;\n  font-size: 19px;\n  font-weight: 680;\n  line-height: 1.4;\n}\n\n.pcv4__fieldset {\n  margin: 0 0 14px;\n  padding: 14px 0 0;\n  border: 0;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 80%, transparent);\n}\n\n.pcv4__legend {\n  padding: 0 6px 0 0;\n  font-size: 12px;\n  font-weight: 600;\n  letter-spacing: 0.05em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__radio {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: 36px;\n  margin: 6px 8px 2px 0;\n  padding: 5px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  font-size: 14px;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;\n}\n\n.pcv4__radio:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n}\n\n.pcv4__radio:has(input:checked) {\n  border-color: color-mix(in srgb, var(--pcv4-accent) 65%, var(--pcv4-line));\n  background: var(--pcv4-accent-soft);\n  color: var(--pcv4-ink);\n  font-weight: 550;\n}\n\n.pcv4__radio input[type=\"radio\"] {\n  accent-color: var(--pcv4-accent);\n}\n\n.pcv4__estimate {\n  margin: 6px 0 18px;\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__sheet-actions {\n  display: flex;\n  gap: 10px;\n  justify-content: flex-end;\n}\n\n.pcv4__review-progress {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 10px;\n  margin-bottom: 16px;\n  font-size: 13px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-count {\n  padding: 2px 9px;\n  border-radius: 999px;\n  background: color-mix(in srgb, var(--pcv4-wash) 80%, transparent);\n  font-size: 12px;\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__review-concept {\n  font-weight: 600;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__review-type {\n  font-size: 12px;\n  opacity: 0.85;\n}\n\n.pcv4__review-prompt {\n  margin: 0 0 16px;\n  font-size: 17px;\n  font-weight: 600;\n  line-height: 1.65;\n}\n\n.pcv4__review-answer {\n  margin-bottom: 16px;\n  animation: pcv4-reveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__review-answer-text {\n  padding-top: 14px;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n  font-size: 15.5px;\n  line-height: 1.8;\n}\n\n.pcv4__review-answer-text p {\n  margin: 0 0 0.7em;\n}\n\n.pcv4__review-rating {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 9px;\n  margin-bottom: 14px;\n}\n\n.pcv4__rate {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 3px;\n  min-height: 52px;\n  padding: 8px 10px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 9px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, transform 120ms ease;\n}\n\n.pcv4__rate:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 50%, transparent);\n  transform: translateY(-1px);\n}\n\n.pcv4__rate[aria-pressed=\"true\"] {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__rate--1:hover,\n.pcv4__rate--1[aria-pressed=\"true\"] {\n  border-color: color-mix(in srgb, var(--pcv4-danger) 55%, var(--pcv4-line));\n  background: color-mix(in srgb, var(--pcv4-danger) 10%, transparent);\n}\n\n.pcv4__rate--2:hover,\n.pcv4__rate--2[aria-pressed=\"true\"] {\n  border-color: color-mix(in srgb, var(--pcv4-gap) 55%, var(--pcv4-line));\n  background: color-mix(in srgb, var(--pcv4-gap) 10%, transparent);\n}\n\n.pcv4__rate-number {\n  font-size: 14.5px;\n  font-weight: 680;\n  font-variant-numeric: tabular-nums;\n}\n\n.pcv4__rate-label {\n  font-size: 12px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-footer {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 12px;\n  padding-top: 4px;\n}\n\n.pcv4__review-due {\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-title {\n  margin: 0 0 6px;\n  font-size: 19px;\n  font-weight: 680;\n}\n\n.pcv4__review-body {\n  margin: 0 0 16px;\n  font-size: 14.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-subtitle {\n  margin: 14px 0 6px;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-dist-row {\n  display: flex;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 4px 0;\n  font-size: 14px;\n}\n\n.pcv4__review-dist-count {\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n}\n\n.pcv4__review-weak-item {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 5px 0;\n  font-size: 14.5px;\n}\n\n/* ------------------------------------------------------------------ mobile */\n\n@media (max-width: 640px) {\n  .pcv4 {\n    font-size: 15px;\n    line-height: 1.8;\n  }\n\n  .pcv4__root {\n    padding: 4px 4px 56px;\n  }\n\n  .pcv4__title {\n    font-size: 22px;\n  }\n\n  .pcv4__abstract,\n  .pcv4__lead,\n  .pcv4__prose {\n    font-size: 15px;\n  }\n\n  .pcv4__concept {\n    margin-top: 30px;\n    padding-top: 26px;\n  }\n\n  .pcv4__concept-title {\n    grid-template-columns: 1.3em minmax(0, 1fr);\n    font-size: 18px;\n  }\n\n  .pcv4__lead,\n  .pcv4__concept-body {\n    padding-left: 0;\n  }\n\n  .pcv4__compare,\n  .pcv4__compare tbody,\n  .pcv4__compare tr,\n  .pcv4__compare td {\n    display: block;\n    width: 100%;\n  }\n\n  .pcv4__compare {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare td {\n    padding: 5px 0;\n  }\n\n  .pcv4__compare td + td {\n    padding: 0 0 12px;\n    border-bottom: 1px solid var(--pcv4-line);\n  }\n\n  .pcv4__compare tr:last-child td + td {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare-left {\n    border-bottom: 0 !important;\n  }\n\n  .pcv4__check {\n    grid-template-columns: 1.7em minmax(0, 1fr);\n    column-gap: 8px;\n  }\n\n  .pcv4__sheet {\n    padding: 22px 18px;\n    max-height: 92vh;\n  }\n\n  .pcv4__review-rating {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n\n  .pcv4__colophon {\n    margin-top: 40px;\n  }\n\n  .pcv4__colophon .pcv4__btn {\n    width: 100%;\n  }\n}\n\n/* ------------------------------------------------------------------ print */\n\n@media print {\n  .pcv4__root {\n    max-width: none;\n    padding: 0;\n  }\n\n  .pcv4__start,\n  .pcv4__colophon {\n    display: none;\n  }\n\n  .pcv4__concept {\n    break-inside: auto;\n  }\n\n  .pcv4__concept-head,\n  .pcv4__slot-label {\n    break-after: avoid;\n  }\n\n  .pcv4__link,\n  a {\n    color: inherit;\n    text-decoration: none;\n  }\n\n  .pcv4__quote {\n    border-left-color: #999;\n  }\n}\n", "v2": "/* post-class-note-v4.css — Variant 2: Tufte Scholar (人文书卷与边栏批注风)\n *\n * Inspired by Edward Tufte & classic university lecture handouts:\n * - Centered section ornaments (· · ·) instead of heavy horizontal lines\n * - Trailing hairline on slot eyebrows for structured, book-like rhythm\n * - Subtle left-spine highlight when hovering/reading a concept section\n * - 100% token-driven (--surface-canvas / --surface-raised / --foreground /\n *   --text-muted / --border / --accent / --accent-soft / --surface-sunken)\n */\n\n.pcv4 {\n  --pcv4-ink: var(--foreground, var(--text-primary, #1c1c1c));\n  --pcv4-muted: var(--text-muted, var(--muted, #7a7266));\n  --pcv4-line: var(--border, #e5dfd1);\n  --pcv4-accent: var(--accent, #4a7fb5);\n  --pcv4-accent-soft: var(--accent-soft, rgba(74, 127, 181, 0.14));\n  --pcv4-wash: var(--surface-sunken, #f1ebdd);\n  --pcv4-raised: var(--surface-raised, #ffffff);\n  --pcv4-canvas: var(--surface-canvas, #fdfcf8);\n  --pcv4-gap: #a16207;\n  --pcv4-danger: #b91c1c;\n  --pcv4-measure: 700px;\n\n  box-sizing: border-box;\n  height: auto;\n  min-height: 0;\n  overflow: visible;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font-family: var(--font-sans, system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 15.5px;\n  line-height: 1.88;\n  -webkit-font-smoothing: antialiased;\n  text-rendering: optimizeLegibility;\n}\n\n.dark .pcv4 {\n  --pcv4-gap: #d9a441;\n  --pcv4-danger: #f87171;\n}\n\n.pcv4 *,\n.pcv4 *::before,\n.pcv4 *::after {\n  box-sizing: border-box;\n}\n\n.pcv4 ::selection {\n  background: var(--pcv4-accent-soft);\n}\n\n/* ----------------------------------------------------------- reading column */\n\n.pcv4__root {\n  max-width: var(--pcv4-measure);\n  margin: 0 auto;\n  padding: 10px 6px 84px;\n}\n\n.pcv4__body {\n  display: block;\n}\n\n/* ---------------------------------------------------------------- masthead */\n\n.pcv4__masthead {\n  margin: 0 0 38px;\n  padding: 0 0 26px;\n  border-bottom: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 22%, var(--pcv4-line));\n}\n\n.pcv4__title {\n  margin: 0 0 12px;\n  font-size: 27px;\n  font-weight: 700;\n  line-height: 1.32;\n  letter-spacing: -0.018em;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__abstract {\n  margin: 0;\n  max-width: 60ch;\n  font-size: 15.8px;\n  line-height: 1.84;\n  color: color-mix(in srgb, var(--pcv4-ink) 84%, transparent);\n}\n\n.pcv4__abstract p {\n  margin: 0;\n}\n\n.pcv4__start {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  margin: 16px 0 0;\n  padding: 4px 0;\n  border: 0;\n  border-bottom: 1px solid color-mix(in srgb, var(--pcv4-accent) 45%, transparent);\n  background: none;\n  font: inherit;\n  font-size: 13.5px;\n  font-weight: 550;\n  color: var(--pcv4-accent);\n  cursor: pointer;\n  transition: border-color 160ms ease, opacity 160ms ease;\n}\n\n.pcv4__start::after {\n  content: \"\\2192\";\n  font-size: 12px;\n  transition: transform 160ms ease;\n}\n\n.pcv4__start:hover {\n  border-bottom-color: var(--pcv4-accent);\n}\n\n.pcv4__start:hover::after {\n  transform: translateX(3px);\n}\n\n.pcv4__start:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 4px;\n}\n\n/* -------------------------------------------------------- concept sections */\n\n.pcv4__concepts {\n  display: block;\n}\n\n.pcv4__concept {\n  position: relative;\n  margin-top: 44px;\n  padding-top: 10px;\n  padding-left: 14px;\n  border-left: 2px solid transparent;\n  scroll-margin-top: 24px;\n  transition: border-color 220ms ease;\n}\n\n.pcv4__concept:hover {\n  border-left-color: color-mix(in srgb, var(--pcv4-accent) 35%, transparent);\n}\n\n.pcv4__concept:not(:first-child)::before {\n  content: \"\\00b7\\2003\\00b7\\2003\\00b7\";\n  display: block;\n  margin: 0 0 28px;\n  text-align: center;\n  font-size: 14px;\n  letter-spacing: 0.2em;\n  color: color-mix(in srgb, var(--pcv4-muted) 65%, transparent);\n}\n\n.pcv4__concept:first-child {\n  margin-top: 0;\n  padding-top: 0;\n}\n\n.pcv4__concept-head {\n  margin: 0 0 10px;\n}\n\n.pcv4__concept-title {\n  display: grid;\n  grid-template-columns: 1.8em minmax(0, 1fr);\n  align-items: baseline;\n  column-gap: 8px;\n  margin: 0;\n  font-size: 20.5px;\n  font-weight: 680;\n  line-height: 1.4;\n  letter-spacing: -0.01em;\n}\n\n.pcv4__concept-num {\n  font-size: 14px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-muted);\n  text-align: left;\n}\n\n.pcv4__concept-num::before {\n  content: \"\\00a7\";\n  margin-right: 1px;\n  opacity: 0.7;\n}\n\n.pcv4 .pcv4__concept-title code {\n  padding: 0;\n  background: none;\n  font-size: 0.92em;\n}\n\n.pcv4__concept-name {\n  min-width: 0;\n}\n\n.pcv4__lead {\n  margin: 0 0 24px;\n  padding-left: calc(1.8em + 8px);\n  font-size: 15.5px;\n  line-height: 1.82;\n  color: color-mix(in srgb, var(--pcv4-ink) 86%, transparent);\n}\n\n.pcv4__lead p {\n  margin: 0;\n}\n\n.pcv4__concept-body {\n  padding-left: calc(1.8em + 8px);\n}\n\n/* ------------------------------------------------------------------- slots */\n\n.pcv4__slots {\n  display: block;\n}\n\n.pcv4__slot {\n  margin: 0 0 26px;\n}\n\n.pcv4__slot:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__slot-label {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  margin: 0 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  line-height: 1.5;\n  letter-spacing: 0.08em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__slot-label::after {\n  content: \"\";\n  flex: 1;\n  height: 1px;\n  background: color-mix(in srgb, var(--pcv4-line) 55%, transparent);\n}\n\n.pcv4__prose {\n  font-size: 15.5px;\n  line-height: 1.88;\n}\n\n.pcv4__prose p {\n  margin: 0 0 0.75em;\n}\n\n.pcv4__prose p:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__prose ul,\n.pcv4__prose ol {\n  margin: 0 0 0.75em;\n  padding-left: 1.35em;\n}\n\n.pcv4__prose li {\n  margin: 0 0 0.28em;\n}\n\n.pcv4__prose strong {\n  font-weight: 650;\n}\n\n.pcv4__prose a {\n  color: var(--pcv4-accent);\n  text-underline-offset: 3px;\n}\n\n/* steps */\n\n.pcv4__steps {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n  counter-reset: pcv4-step;\n}\n\n.pcv4__step {\n  counter-increment: pcv4-step;\n  display: grid;\n  grid-template-columns: 1.9em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 11px;\n  font-size: 15.5px;\n  line-height: 1.82;\n}\n\n.pcv4__step:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__step::before {\n  content: counter(pcv4-step) \".\";\n  font-size: 13px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-muted);\n  line-height: 2;\n}\n\n.pcv4__step-dot {\n  display: none;\n}\n\n.pcv4__step-text {\n  min-width: 0;\n}\n\n.pcv4__step-text p {\n  margin: 0;\n}\n\n/* code */\n\n.pcv4__code {\n  margin: 0 0 10px;\n  padding: 13px 16px;\n  overflow-x: auto;\n  background: var(--pcv4-wash);\n  background: color-mix(in srgb, var(--pcv4-wash) 55%, transparent);\n  border-left: 2.5px solid color-mix(in srgb, var(--pcv4-muted) 45%, var(--pcv4-line));\n  border-radius: 0 6px 6px 0;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace);\n  font-size: 13px;\n  line-height: 1.65;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__code:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__code--output {\n  border-left-style: dashed;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__example {\n  display: block;\n}\n\n.pcv4__example .pcv4__prose {\n  margin-top: 6px;\n}\n\n.pcv4 :not(pre) > code {\n  padding: 0.12em 0.38em;\n  border-radius: 4px;\n  background: color-mix(in srgb, var(--pcv4-wash) 75%, transparent);\n  font-size: 0.89em;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n}\n\n/* math */\n\n.pcv4__math {\n  margin: 4px 0 10px;\n}\n\n.pcv4__math--block {\n  padding: 6px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich .katex {\n  font-size: 1.04em;\n}\n\n.pcv4__rich .katex-display {\n  margin: 0.5em 0;\n  padding: 4px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich p {\n  margin: 0 0 0.68em;\n}\n\n.pcv4__rich p:last-child {\n  margin-bottom: 0;\n}\n\n/* contrast table */\n\n.pcv4__compare {\n  width: 100%;\n  margin: 4px 0 0;\n  border-collapse: collapse;\n  border-top: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 35%, var(--pcv4-line));\n  border-bottom: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 35%, var(--pcv4-line));\n  font-size: 14.5px;\n  line-height: 1.72;\n}\n\n.pcv4__compare td {\n  width: 50%;\n  padding: 11px 16px 11px 2px;\n  vertical-align: top;\n  text-align: left;\n}\n\n.pcv4__compare td + td {\n  padding: 11px 2px 11px 16px;\n}\n\n.pcv4__compare tr:not(:last-child) td {\n  border-bottom: 1px solid color-mix(in srgb, var(--pcv4-line) 75%, transparent);\n}\n\n.pcv4__compare-left {\n  color: var(--pcv4-ink);\n  font-weight: 580;\n}\n\n.pcv4__compare-right {\n  color: color-mix(in srgb, var(--pcv4-ink) 86%, transparent);\n}\n\n.pcv4__compare p {\n  margin: 0;\n}\n\n/* quotes */\n\n.pcv4__quote {\n  margin: 0 0 9px;\n  padding: 2px 0 2px 15px;\n  border-left: 2px solid color-mix(in srgb, var(--pcv4-accent) 65%, transparent);\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n  font-size: 14.8px;\n  line-height: 1.82;\n}\n\n.pcv4__quote p {\n  margin: 0;\n}\n\n.pcv4__quote p + p {\n  margin-top: 0.65em;\n}\n\n.pcv4__quote:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__misconception .pcv4__prose,\n.pcv4__anchor .pcv4__prose {\n  margin-top: 8px;\n}\n\n.pcv4__voices {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__voice {\n  margin: 0 0 11px;\n}\n\n.pcv4__voice:last-child {\n  margin-bottom: 0;\n}\n\n/* textbook anchor and sources */\n\n.pcv4__meta {\n  font-size: 12.5px;\n  line-height: 1.6;\n  letter-spacing: 0.02em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__anchor > .pcv4__meta {\n  margin-bottom: 6px;\n  font-style: italic;\n}\n\n.pcv4__anchor-original {\n  font-size: 14.8px;\n  line-height: 1.8;\n}\n\n.pcv4__anchor-original p {\n  margin: 0 0 0.5em;\n}\n\n.pcv4__anchor-translation {\n  margin-top: 6px;\n  font-size: 14.8px;\n  line-height: 1.8;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__anchor-translation p {\n  margin: 0 0 0.5em;\n}\n\n/* checks */\n\n.pcv4__checks {\n  display: block;\n}\n\n.pcv4__check {\n  display: grid;\n  grid-template-columns: 2.1em minmax(0, 1fr);\n  column-gap: 10px;\n  padding: 18px 0;\n  border-top: 1px dashed color-mix(in srgb, var(--pcv4-line) 85%, transparent);\n}\n\n.pcv4__check:first-child {\n  padding-top: 0;\n  border-top: 0;\n}\n\n.pcv4__check:last-child {\n  padding-bottom: 4px;\n}\n\n.pcv4__check-index {\n  padding-top: 3px;\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.75;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__check-main {\n  min-width: 0;\n}\n\n.pcv4__check-prompt {\n  font-size: 15.5px;\n  font-weight: 600;\n  line-height: 1.75;\n}\n\n.pcv4__check-prompt p {\n  margin: 0;\n}\n\n.pcv4__check-prompt code {\n  font-weight: 500;\n}\n\n.pcv4__review-prompt p {\n  margin: 0;\n}\n\n.pcv4__answer-toggle {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  margin: 10px 0 0;\n  padding: 4px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 6px;\n  background: transparent;\n  color: var(--pcv4-muted);\n  font: inherit;\n  font-size: 12.5px;\n  line-height: 1.5;\n  cursor: pointer;\n  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;\n}\n\n.pcv4__answer-toggle:hover,\n.pcv4__answer-toggle.is-open {\n  color: var(--pcv4-accent);\n  border-color: color-mix(in srgb, var(--pcv4-accent) 50%, var(--pcv4-line));\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 65%, transparent);\n}\n\n.pcv4__answer-toggle:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__chevron {\n  width: 6px;\n  height: 6px;\n  margin-top: -2px;\n  border-right: 1.4px solid currentColor;\n  border-bottom: 1.4px solid currentColor;\n  transform: rotate(45deg);\n  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.pcv4__answer-toggle.is-open .pcv4__chevron {\n  margin-top: 2px;\n  transform: rotate(225deg);\n}\n\n.pcv4__check-answer {\n  margin-top: 12px;\n  padding: 13px 16px;\n  border-left: 2.5px solid var(--pcv4-accent);\n  background: color-mix(in srgb, var(--pcv4-wash) 50%, transparent);\n  border-radius: 0 6px 6px 0;\n  animation: pcv4-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__check-answer[hidden] {\n  display: none;\n}\n\n.pcv4__check-answer-label {\n  margin-bottom: 4px;\n  font-size: 10.5px;\n  font-weight: 650;\n  letter-spacing: 0.14em;\n  text-transform: uppercase;\n  color: var(--pcv4-accent);\n}\n\n.pcv4__check-answer .pcv4__prose {\n  font-size: 14.8px;\n  line-height: 1.8;\n}\n\n.pcv4__check-answer .pcv4__meta {\n  margin-top: 8px;\n}\n\n@keyframes pcv4-reveal {\n  from {\n    opacity: 0;\n    transform: translateY(-4px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n@keyframes pcv4-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes pcv4-sheet-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .pcv4__check-answer,\n  .pcv4__overlay,\n  .pcv4__sheet {\n    animation: none;\n  }\n  .pcv4__chevron,\n  .pcv4__answer-toggle,\n  .pcv4__start,\n  .pcv4__start::after,\n  .pcv4__btn,\n  .pcv4__rate,\n  .pcv4__radio,\n  .pcv4__concept {\n    transition: none;\n  }\n}\n\n.pcv4__sources {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__source {\n  display: grid;\n  grid-template-columns: 1.9em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 12px;\n}\n\n.pcv4__source:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__source-num {\n  font-size: 13px;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.95;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body {\n  min-width: 0;\n}\n\n.pcv4__source-body .pcv4__quote {\n  border-left-color: color-mix(in srgb, var(--pcv4-line) 85%, var(--pcv4-muted));\n  font-size: 13.8px;\n  line-height: 1.75;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body .pcv4__quote code {\n  color: var(--pcv4-ink);\n}\n\n/* ------------------------------------------------------- links and gadgets */\n\n.pcv4__link {\n  display: inline;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pcv4-accent);\n  font: inherit;\n  font-size: 13.5px;\n  line-height: inherit;\n  text-decoration: underline;\n  text-decoration-thickness: 1px;\n  text-underline-offset: 3px;\n  cursor: pointer;\n}\n\n.pcv4__link:hover {\n  opacity: 0.82;\n}\n\n.pcv4__link:disabled {\n  color: var(--pcv4-muted);\n  text-decoration: none;\n  cursor: default;\n  opacity: 1;\n}\n\n.pcv4__link:focus-visible,\n.pcv4__btn:focus-visible,\n.pcv4__rate:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__concept-gaps {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: baseline;\n  gap: 10px;\n  margin: 18px 0 0;\n  padding: 10px 0 0;\n  border-top: 1px dashed color-mix(in srgb, var(--pcv4-gap) 45%, var(--pcv4-line));\n  font-size: 12.8px;\n  line-height: 1.7;\n  color: var(--pcv4-gap);\n}\n\n.pcv4__concept-error {\n  color: var(--pcv4-danger);\n}\n\n/* ---------------------------------------------------------------- colophon */\n\n.pcv4__colophon {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  margin-top: 56px;\n  padding-top: 24px;\n  border-top: 1.5px solid color-mix(in srgb, var(--pcv4-ink) 22%, var(--pcv4-line));\n}\n\n.pcv4__colophon-meta {\n  font-size: 12.8px;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 38px;\n  margin: 0;\n  padding: 7px 18px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 7px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  font-size: 13.5px;\n  font-weight: 500;\n  line-height: 1.4;\n  cursor: pointer;\n  transition: background 160ms ease, border-color 160ms ease, opacity 160ms ease;\n}\n\n.pcv4__btn:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n}\n\n.pcv4__btn--primary {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  color: var(--pcv4-canvas);\n  font-weight: 600;\n}\n\n.pcv4__btn--primary:hover {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  opacity: 0.88;\n}\n\n/* -------------------------------------------------------------- review */\n\n.pcv4__overlay {\n  position: fixed;\n  inset: 0;\n  z-index: 60;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  background: rgba(10, 10, 10, 0.42);\n  backdrop-filter: blur(5px);\n  -webkit-backdrop-filter: blur(5px);\n  animation: pcv4-fade-in 180ms ease-out both;\n}\n\n.pcv4__sheet {\n  width: min(620px, 100%);\n  max-height: 88vh;\n  overflow: auto;\n  padding: 28px 30px;\n  border: 1px solid var(--pcv4-line);\n  border-top: 3px solid var(--pcv4-accent);\n  border-radius: 10px;\n  background: var(--pcv4-raised);\n  color: var(--pcv4-ink);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);\n  animation: pcv4-sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__sheet-title {\n  margin: 0 0 16px;\n  font-size: 19px;\n  font-weight: 680;\n  line-height: 1.4;\n}\n\n.pcv4__fieldset {\n  margin: 0 0 14px;\n  padding: 14px 0 0;\n  border: 0;\n  border-top: 1px solid var(--pcv4-line);\n}\n\n.pcv4__legend {\n  padding: 0 6px 0 0;\n  font-size: 12px;\n  font-weight: 600;\n  letter-spacing: 0.05em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__radio {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: 36px;\n  margin: 6px 8px 2px 0;\n  padding: 5px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 6px;\n  font-size: 14px;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.pcv4__radio:has(input:checked) {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n  font-weight: 550;\n}\n\n.pcv4__radio input[type=\"radio\"] {\n  accent-color: var(--pcv4-accent);\n}\n\n.pcv4__estimate {\n  margin: 6px 0 18px;\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__sheet-actions {\n  display: flex;\n  gap: 10px;\n  justify-content: flex-end;\n}\n\n.pcv4__review-progress {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 10px;\n  margin-bottom: 16px;\n  font-size: 13px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-count {\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__review-concept {\n  font-weight: 600;\n}\n\n.pcv4__review-prompt {\n  margin: 0 0 16px;\n  font-size: 17px;\n  font-weight: 600;\n  line-height: 1.65;\n}\n\n.pcv4__review-answer {\n  margin-bottom: 16px;\n  animation: pcv4-reveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__review-answer-text {\n  padding-top: 14px;\n  border-top: 1px solid var(--pcv4-line);\n  font-size: 15.5px;\n  line-height: 1.8;\n}\n\n.pcv4__review-answer-text p {\n  margin: 0 0 0.7em;\n}\n\n.pcv4__review-rating {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 8px;\n  margin-bottom: 14px;\n}\n\n.pcv4__rate {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 2px;\n  min-height: 50px;\n  padding: 8px 10px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 7px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.pcv4__rate:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n}\n\n.pcv4__rate[aria-pressed=\"true\"] {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__rate-number {\n  font-size: 15px;\n  font-weight: 650;\n}\n\n.pcv4__rate-label {\n  font-size: 12px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-footer {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 12px;\n}\n\n.pcv4__review-due {\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-title {\n  margin: 0 0 6px;\n  font-size: 19px;\n  font-weight: 650;\n}\n\n.pcv4__review-body {\n  margin: 0 0 16px;\n  font-size: 14.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-subtitle {\n  margin: 14px 0 6px;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-dist-row {\n  display: flex;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 3px 0;\n  font-size: 14px;\n}\n\n.pcv4__review-dist-count {\n  font-weight: 650;\n}\n\n.pcv4__review-weak-item {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 4px 0;\n  font-size: 14.5px;\n}\n\n/* ------------------------------------------------------------------ mobile */\n\n@media (max-width: 640px) {\n  .pcv4 {\n    font-size: 15px;\n    line-height: 1.8;\n  }\n\n  .pcv4__root {\n    padding: 4px 4px 56px;\n  }\n\n  .pcv4__title {\n    font-size: 22px;\n  }\n\n  .pcv4__abstract,\n  .pcv4__lead,\n  .pcv4__prose {\n    font-size: 15px;\n  }\n\n  .pcv4__concept {\n    margin-top: 30px;\n    padding-left: 0;\n    border-left: 0;\n  }\n\n  .pcv4__concept-title {\n    grid-template-columns: 1.7em minmax(0, 1fr);\n    font-size: 18px;\n  }\n\n  .pcv4__lead,\n  .pcv4__concept-body {\n    padding-left: 0;\n  }\n\n  .pcv4__compare,\n  .pcv4__compare tbody,\n  .pcv4__compare tr,\n  .pcv4__compare td {\n    display: block;\n    width: 100%;\n  }\n\n  .pcv4__compare {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare td {\n    padding: 4px 0;\n  }\n\n  .pcv4__compare td + td {\n    padding: 0 0 12px;\n    border-bottom: 1px solid var(--pcv4-line);\n  }\n\n  .pcv4__compare tr:last-child td + td {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare-left {\n    border-bottom: 0 !important;\n  }\n\n  .pcv4__check {\n    grid-template-columns: 1.7em minmax(0, 1fr);\n    column-gap: 8px;\n  }\n\n  .pcv4__sheet {\n    padding: 20px 18px;\n    max-height: 92vh;\n  }\n\n  .pcv4__review-rating {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n\n  .pcv4__colophon {\n    margin-top: 40px;\n  }\n\n  .pcv4__colophon .pcv4__btn {\n    width: 100%;\n  }\n}\n\n/* ------------------------------------------------------------------ print */\n\n@media print {\n  .pcv4__root {\n    max-width: none;\n    padding: 0;\n  }\n\n  .pcv4__start,\n  .pcv4__colophon {\n    display: none;\n  }\n\n  .pcv4__concept {\n    break-inside: auto;\n    padding-left: 0;\n    border-left: 0;\n  }\n\n  .pcv4__concept-head,\n  .pcv4__slot-label {\n    break-after: avoid;\n  }\n\n  .pcv4__link,\n  a {\n    color: inherit;\n    text-decoration: none;\n  }\n\n  .pcv4__quote {\n    border-left-color: #999;\n  }\n}\n", "v3": "/* post-class-note-v4.css — Variant 3: Modern Crisp Docs (现代极简文档风)\n *\n * Inspired by Linear Docs / Vercel documentation:\n * - Crisp accent-tinted number pill for instant section scanning\n * - Accent-colored micro-uppercase slot labels\n * - Clean keycap-style rating tiles & segmented radio chips in review modal\n * - Zero opaque card boxes on the reading canvas; 100% theme-token driven\n */\n\n.pcv4 {\n  --pcv4-ink: var(--foreground, var(--text-primary, #1c1c1c));\n  --pcv4-muted: var(--text-muted, var(--muted, #7a7266));\n  --pcv4-line: var(--border, #e5dfd1);\n  --pcv4-accent: var(--accent, #4a7fb5);\n  --pcv4-accent-soft: var(--accent-soft, rgba(74, 127, 181, 0.14));\n  --pcv4-wash: var(--surface-sunken, #f1ebdd);\n  --pcv4-raised: var(--surface-raised, #ffffff);\n  --pcv4-canvas: var(--surface-canvas, #fdfcf8);\n  --pcv4-gap: #a16207;\n  --pcv4-danger: #b91c1c;\n  --pcv4-measure: 700px;\n\n  box-sizing: border-box;\n  height: auto;\n  min-height: 0;\n  overflow: visible;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font-family: var(--font-sans, system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif);\n  font-size: 15.2px;\n  line-height: 1.82;\n  -webkit-font-smoothing: antialiased;\n  text-rendering: optimizeLegibility;\n}\n\n.dark .pcv4 {\n  --pcv4-gap: #d9a441;\n  --pcv4-danger: #f87171;\n}\n\n.pcv4 *,\n.pcv4 *::before,\n.pcv4 *::after {\n  box-sizing: border-box;\n}\n\n.pcv4 ::selection {\n  background: var(--pcv4-accent-soft);\n}\n\n/* ----------------------------------------------------------- reading column */\n\n.pcv4__root {\n  max-width: var(--pcv4-measure);\n  margin: 0 auto;\n  padding: 6px 4px 76px;\n}\n\n.pcv4__body {\n  display: block;\n}\n\n/* ---------------------------------------------------------------- masthead */\n\n.pcv4__masthead {\n  margin: 0 0 32px;\n  padding: 0 0 24px;\n  border-bottom: 1px solid var(--pcv4-line);\n}\n\n.pcv4__title {\n  margin: 0 0 10px;\n  font-size: 25px;\n  font-weight: 700;\n  line-height: 1.3;\n  letter-spacing: -0.02em;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__abstract {\n  margin: 0;\n  max-width: 64ch;\n  font-size: 15.2px;\n  line-height: 1.78;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__abstract p {\n  margin: 0;\n}\n\n.pcv4__start {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  margin: 16px 0 0;\n  padding: 6px 14px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 550;\n  line-height: 1.4;\n  color: var(--pcv4-ink);\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;\n}\n\n.pcv4__start::after {\n  content: \"\\2192\";\n  color: var(--pcv4-accent);\n  font-size: 12px;\n  transition: transform 150ms ease;\n}\n\n.pcv4__start:hover {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n  color: var(--pcv4-accent);\n}\n\n.pcv4__start:hover::after {\n  transform: translateX(2px);\n}\n\n.pcv4__start:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n/* -------------------------------------------------------- concept sections */\n\n.pcv4__concepts {\n  display: block;\n}\n\n.pcv4__concept {\n  margin-top: 36px;\n  padding-top: 32px;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 75%, transparent);\n  scroll-margin-top: 24px;\n}\n\n.pcv4__concept:first-child {\n  margin-top: 0;\n  padding-top: 0;\n  border-top: 0;\n}\n\n.pcv4__concept-head {\n  margin: 0 0 10px;\n}\n\n.pcv4__concept-title {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  margin: 0;\n  font-size: 19.5px;\n  font-weight: 680;\n  line-height: 1.4;\n  letter-spacing: -0.015em;\n}\n\n.pcv4__concept-num {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-width: 24px;\n  height: 24px;\n  padding: 0 7px;\n  border-radius: 6px;\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 80%, transparent);\n  font-size: 12.5px;\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-accent);\n  flex-shrink: 0;\n}\n\n.pcv4 .pcv4__concept-title code {\n  padding: 0;\n  background: none;\n  font-size: 0.92em;\n}\n\n.pcv4__concept-name {\n  min-width: 0;\n}\n\n.pcv4__lead {\n  margin: 0 0 22px;\n  padding-left: 34px;\n  font-size: 15.2px;\n  line-height: 1.78;\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n}\n\n.pcv4__lead p {\n  margin: 0;\n}\n\n.pcv4__concept-body {\n  padding-left: 34px;\n}\n\n/* ------------------------------------------------------------------- slots */\n\n.pcv4__slots {\n  display: block;\n}\n\n.pcv4__slot {\n  margin: 0 0 24px;\n}\n\n.pcv4__slot:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__slot-label {\n  margin: 0 0 8px;\n  font-size: 11.5px;\n  font-weight: 650;\n  line-height: 1.5;\n  letter-spacing: 0.09em;\n  text-transform: uppercase;\n  color: color-mix(in srgb, var(--pcv4-accent) 78%, var(--pcv4-muted));\n}\n\n.pcv4__prose {\n  font-size: 15.2px;\n  line-height: 1.82;\n}\n\n.pcv4__prose p {\n  margin: 0 0 0.7em;\n}\n\n.pcv4__prose p:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__prose ul,\n.pcv4__prose ol {\n  margin: 0 0 0.7em;\n  padding-left: 1.35em;\n}\n\n.pcv4__prose li {\n  margin: 0 0 0.25em;\n}\n\n.pcv4__prose strong {\n  font-weight: 650;\n}\n\n.pcv4__prose a {\n  color: var(--pcv4-accent);\n  text-underline-offset: 3px;\n}\n\n/* steps */\n\n.pcv4__steps {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n  counter-reset: pcv4-step;\n}\n\n.pcv4__step {\n  counter-increment: pcv4-step;\n  display: grid;\n  grid-template-columns: 1.8em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 10px;\n  font-size: 15.2px;\n  line-height: 1.78;\n}\n\n.pcv4__step:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__step::before {\n  content: counter(pcv4-step);\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  margin-top: 4px;\n  border-radius: 5px;\n  background: color-mix(in srgb, var(--pcv4-wash) 75%, transparent);\n  font-size: 11.5px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__step-dot {\n  display: none;\n}\n\n.pcv4__step-text {\n  min-width: 0;\n}\n\n.pcv4__step-text p {\n  margin: 0;\n}\n\n/* code */\n\n.pcv4__code {\n  margin: 0 0 10px;\n  padding: 12px 15px;\n  overflow-x: auto;\n  background: var(--pcv4-wash);\n  background: color-mix(in srgb, var(--pcv4-wash) 70%, transparent);\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, \"Liberation Mono\", monospace);\n  font-size: 13px;\n  line-height: 1.65;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__code:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__code--output {\n  color: var(--pcv4-muted);\n}\n\n.pcv4__example {\n  display: block;\n}\n\n.pcv4__example .pcv4__prose {\n  margin-top: 6px;\n}\n\n.pcv4 :not(pre) > code {\n  padding: 0.12em 0.38em;\n  border: 1px solid color-mix(in srgb, var(--pcv4-line) 75%, transparent);\n  border-radius: 5px;\n  background: color-mix(in srgb, var(--pcv4-wash) 65%, transparent);\n  font-size: 0.88em;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);\n}\n\n/* math */\n\n.pcv4__math {\n  margin: 4px 0 10px;\n}\n\n.pcv4__math--block {\n  padding: 6px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich .katex {\n  font-size: 1.04em;\n}\n\n.pcv4__rich .katex-display {\n  margin: 0.5em 0;\n  padding: 4px 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: thin;\n}\n\n.pcv4__rich p {\n  margin: 0 0 0.65em;\n}\n\n.pcv4__rich p:last-child {\n  margin-bottom: 0;\n}\n\n/* contrast table */\n\n.pcv4__compare {\n  width: 100%;\n  margin: 4px 0 0;\n  border-collapse: collapse;\n  border-top: 1px solid var(--pcv4-line);\n  border-bottom: 1px solid var(--pcv4-line);\n  font-size: 14.5px;\n  line-height: 1.7;\n}\n\n.pcv4__compare tbody tr {\n  transition: background 150ms ease;\n}\n\n.pcv4__compare tbody tr:hover {\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n}\n\n.pcv4__compare td {\n  width: 50%;\n  padding: 10px 14px 10px 6px;\n  vertical-align: top;\n  text-align: left;\n}\n\n.pcv4__compare td + td {\n  padding: 10px 6px 10px 14px;\n}\n\n.pcv4__compare tr:not(:last-child) td {\n  border-bottom: 1px solid color-mix(in srgb, var(--pcv4-line) 75%, transparent);\n}\n\n.pcv4__compare-left {\n  color: var(--pcv4-ink);\n  font-weight: 600;\n}\n\n.pcv4__compare-right {\n  color: color-mix(in srgb, var(--pcv4-ink) 88%, transparent);\n}\n\n.pcv4__compare p {\n  margin: 0;\n}\n\n/* quotes */\n\n.pcv4__quote {\n  margin: 0 0 9px;\n  padding: 2px 0 2px 14px;\n  border-left: 2px solid var(--pcv4-accent);\n  color: color-mix(in srgb, var(--pcv4-ink) 90%, transparent);\n  font-size: 14.6px;\n  line-height: 1.78;\n}\n\n.pcv4__quote p {\n  margin: 0;\n}\n\n.pcv4__quote p + p {\n  margin-top: 0.65em;\n}\n\n.pcv4__quote:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__misconception .pcv4__prose,\n.pcv4__anchor .pcv4__prose {\n  margin-top: 8px;\n}\n\n.pcv4__voices {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__voice {\n  margin: 0 0 10px;\n}\n\n.pcv4__voice:last-child {\n  margin-bottom: 0;\n}\n\n/* textbook anchor and sources */\n\n.pcv4__meta {\n  font-size: 12.5px;\n  line-height: 1.6;\n  letter-spacing: 0.02em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__anchor > .pcv4__meta {\n  display: inline-block;\n  margin-bottom: 7px;\n  padding: 1px 7px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 5px;\n  font-size: 11.5px;\n  font-weight: 550;\n}\n\n.pcv4__anchor-original {\n  font-size: 14.6px;\n  line-height: 1.78;\n}\n\n.pcv4__anchor-original p {\n  margin: 0 0 0.5em;\n}\n\n.pcv4__anchor-translation {\n  margin-top: 6px;\n  font-size: 14.6px;\n  line-height: 1.78;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__anchor-translation p {\n  margin: 0 0 0.5em;\n}\n\n/* checks */\n\n.pcv4__checks {\n  display: block;\n}\n\n.pcv4__check {\n  display: grid;\n  grid-template-columns: 2.1em minmax(0, 1fr);\n  column-gap: 10px;\n  padding: 16px 0;\n  border-top: 1px solid color-mix(in srgb, var(--pcv4-line) 75%, transparent);\n}\n\n.pcv4__check:first-child {\n  padding-top: 0;\n  border-top: 0;\n}\n\n.pcv4__check:last-child {\n  padding-bottom: 4px;\n}\n\n.pcv4__check-index {\n  padding-top: 3px;\n  font-size: 12px;\n  font-weight: 600;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.75;\n  color: var(--pcv4-accent);\n}\n\n.pcv4__check-main {\n  min-width: 0;\n}\n\n.pcv4__check-prompt {\n  font-size: 15.2px;\n  font-weight: 600;\n  line-height: 1.75;\n}\n\n.pcv4__check-prompt p {\n  margin: 0;\n}\n\n.pcv4__check-prompt code {\n  font-weight: 500;\n}\n\n.pcv4__review-prompt p {\n  margin: 0;\n}\n\n.pcv4__answer-toggle {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  margin: 10px 0 0;\n  padding: 5px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 7px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  line-height: 1.45;\n  cursor: pointer;\n  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;\n}\n\n.pcv4__answer-toggle:hover,\n.pcv4__answer-toggle.is-open {\n  color: var(--pcv4-accent);\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__answer-toggle:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__chevron {\n  width: 6px;\n  height: 6px;\n  margin-top: -2px;\n  border-right: 1.4px solid currentColor;\n  border-bottom: 1.4px solid currentColor;\n  transform: rotate(45deg);\n  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), margin-top 200ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n.pcv4__answer-toggle.is-open .pcv4__chevron {\n  margin-top: 2px;\n  transform: rotate(225deg);\n}\n\n.pcv4__check-answer {\n  margin-top: 10px;\n  padding: 13px 16px;\n  border: 1px solid color-mix(in srgb, var(--pcv4-accent) 28%, var(--pcv4-line));\n  border-radius: 8px;\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 35%, transparent);\n  animation: pcv4-reveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__check-answer[hidden] {\n  display: none;\n}\n\n.pcv4__check-answer-label {\n  margin-bottom: 4px;\n  font-size: 10.5px;\n  font-weight: 650;\n  letter-spacing: 0.14em;\n  text-transform: uppercase;\n  color: var(--pcv4-accent);\n}\n\n.pcv4__check-answer .pcv4__prose {\n  font-size: 14.6px;\n  line-height: 1.78;\n}\n\n.pcv4__check-answer .pcv4__meta {\n  margin-top: 8px;\n}\n\n@keyframes pcv4-reveal {\n  from {\n    opacity: 0;\n    transform: translateY(-4px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n\n@keyframes pcv4-fade-in {\n  from { opacity: 0; }\n  to { opacity: 1; }\n}\n\n@keyframes pcv4-sheet-in {\n  from {\n    opacity: 0;\n    transform: translateY(6px) scale(0.99);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0) scale(1);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .pcv4__check-answer,\n  .pcv4__overlay,\n  .pcv4__sheet {\n    animation: none;\n  }\n  .pcv4__chevron,\n  .pcv4__answer-toggle,\n  .pcv4__start,\n  .pcv4__start::after,\n  .pcv4__btn,\n  .pcv4__rate,\n  .pcv4__radio,\n  .pcv4__compare tbody tr {\n    transition: none;\n  }\n}\n\n.pcv4__sources {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n.pcv4__source {\n  display: grid;\n  grid-template-columns: 1.9em minmax(0, 1fr);\n  column-gap: 6px;\n  margin: 0 0 11px;\n}\n\n.pcv4__source:last-child {\n  margin-bottom: 0;\n}\n\n.pcv4__source-num {\n  font-size: 12.5px;\n  font-variant-numeric: tabular-nums;\n  line-height: 1.95;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body {\n  min-width: 0;\n}\n\n.pcv4__source-body .pcv4__quote {\n  border-left-color: var(--pcv4-line);\n  font-size: 13.6px;\n  line-height: 1.72;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__source-body .pcv4__quote code {\n  color: var(--pcv4-ink);\n}\n\n/* ------------------------------------------------------- links and gadgets */\n\n.pcv4__link {\n  display: inline;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pcv4-accent);\n  font: inherit;\n  font-size: 13.5px;\n  line-height: inherit;\n  text-decoration: underline;\n  text-decoration-thickness: 1px;\n  text-underline-offset: 3px;\n  cursor: pointer;\n}\n\n.pcv4__link:hover {\n  opacity: 0.84;\n}\n\n.pcv4__link:disabled {\n  color: var(--pcv4-muted);\n  text-decoration: none;\n  cursor: default;\n  opacity: 1;\n}\n\n.pcv4__link:focus-visible,\n.pcv4__btn:focus-visible,\n.pcv4__rate:focus-visible {\n  outline: 2px solid var(--pcv4-accent);\n  outline-offset: 2px;\n}\n\n.pcv4__concept-gaps {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: baseline;\n  gap: 10px;\n  margin: 18px 0 0;\n  padding: 10px 12px;\n  border: 1px dashed color-mix(in srgb, var(--pcv4-gap) 45%, var(--pcv4-line));\n  border-radius: 7px;\n  background: color-mix(in srgb, var(--pcv4-gap) 6%, transparent);\n  font-size: 12.8px;\n  line-height: 1.7;\n  color: var(--pcv4-gap);\n}\n\n.pcv4__concept-error {\n  color: var(--pcv4-danger);\n}\n\n/* ---------------------------------------------------------------- colophon */\n\n.pcv4__colophon {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 16px;\n  margin-top: 52px;\n  padding-top: 22px;\n  border-top: 1px solid var(--pcv4-line);\n}\n\n.pcv4__colophon-meta {\n  font-size: 12.8px;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 38px;\n  margin: 0;\n  padding: 7px 18px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  font-size: 13.5px;\n  font-weight: 550;\n  line-height: 1.4;\n  cursor: pointer;\n  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;\n}\n\n.pcv4__btn:hover {\n  border-color: var(--pcv4-muted);\n  background: color-mix(in srgb, var(--pcv4-wash) 45%, transparent);\n}\n\n.pcv4__btn--primary {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  color: var(--pcv4-canvas);\n  font-weight: 600;\n}\n\n.pcv4__btn--primary:hover {\n  border-color: var(--pcv4-ink);\n  background: var(--pcv4-ink);\n  opacity: 0.88;\n}\n\n/* -------------------------------------------------------------- review */\n\n.pcv4__overlay {\n  position: fixed;\n  inset: 0;\n  z-index: 60;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  background: rgba(10, 10, 10, 0.45);\n  backdrop-filter: blur(8px);\n  -webkit-backdrop-filter: blur(8px);\n  animation: pcv4-fade-in 160ms ease-out both;\n}\n\n.pcv4__sheet {\n  width: min(620px, 100%);\n  max-height: 88vh;\n  overflow: auto;\n  padding: 26px 28px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 12px;\n  background: var(--pcv4-raised);\n  color: var(--pcv4-ink);\n  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);\n  animation: pcv4-sheet-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__sheet-title {\n  margin: 0 0 16px;\n  font-size: 18.5px;\n  font-weight: 680;\n  line-height: 1.4;\n}\n\n.pcv4__fieldset {\n  margin: 0 0 14px;\n  padding: 14px 0 0;\n  border: 0;\n  border-top: 1px solid var(--pcv4-line);\n}\n\n.pcv4__legend {\n  padding: 0 6px 0 0;\n  font-size: 12px;\n  font-weight: 600;\n  letter-spacing: 0.05em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__radio {\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  min-height: 36px;\n  margin: 6px 8px 2px 0;\n  padding: 5px 12px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 7px;\n  font-size: 13.8px;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.pcv4__radio:has(input:checked) {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n  font-weight: 550;\n}\n\n.pcv4__radio input[type=\"radio\"] {\n  accent-color: var(--pcv4-accent);\n}\n\n.pcv4__estimate {\n  margin: 6px 0 18px;\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__sheet-actions {\n  display: flex;\n  gap: 10px;\n  justify-content: flex-end;\n}\n\n.pcv4__review-progress {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  margin-bottom: 16px;\n  font-size: 13px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-count {\n  padding: 2px 8px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 6px;\n  font-size: 12px;\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__review-concept {\n  font-weight: 600;\n  color: var(--pcv4-ink);\n}\n\n.pcv4__review-prompt {\n  margin: 0 0 16px;\n  font-size: 16.5px;\n  font-weight: 600;\n  line-height: 1.65;\n}\n\n.pcv4__review-answer {\n  margin-bottom: 16px;\n  animation: pcv4-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;\n}\n\n.pcv4__review-answer-text {\n  padding-top: 14px;\n  border-top: 1px solid var(--pcv4-line);\n  font-size: 15px;\n  line-height: 1.8;\n}\n\n.pcv4__review-answer-text p {\n  margin: 0 0 0.7em;\n}\n\n.pcv4__review-rating {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 8px;\n  margin-bottom: 14px;\n}\n\n.pcv4__rate {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  min-height: 54px;\n  padding: 8px 10px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 8px;\n  background: transparent;\n  color: var(--pcv4-ink);\n  font: inherit;\n  cursor: pointer;\n  transition: border-color 150ms ease, background 150ms ease;\n}\n\n.pcv4__rate:hover {\n  border-color: var(--pcv4-accent);\n  background: color-mix(in srgb, var(--pcv4-accent-soft) 45%, transparent);\n}\n\n.pcv4__rate[aria-pressed=\"true\"] {\n  border-color: var(--pcv4-accent);\n  background: var(--pcv4-accent-soft);\n}\n\n.pcv4__rate-number {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border: 1px solid var(--pcv4-line);\n  border-radius: 5px;\n  background: color-mix(in srgb, var(--pcv4-wash) 65%, transparent);\n  font-size: 12px;\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n}\n\n.pcv4__rate-label {\n  font-size: 12px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-footer {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 12px;\n}\n\n.pcv4__review-due {\n  font-size: 13.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-title {\n  margin: 0 0 6px;\n  font-size: 19px;\n  font-weight: 650;\n}\n\n.pcv4__review-body {\n  margin: 0 0 16px;\n  font-size: 14.5px;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-subtitle {\n  margin: 14px 0 6px;\n  font-size: 12.5px;\n  font-weight: 600;\n  letter-spacing: 0.04em;\n  color: var(--pcv4-muted);\n}\n\n.pcv4__review-dist-row {\n  display: flex;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 3px 0;\n  font-size: 14px;\n}\n\n.pcv4__review-dist-count {\n  font-weight: 650;\n}\n\n.pcv4__review-weak-item {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 4px 0;\n  font-size: 14.5px;\n}\n\n/* ------------------------------------------------------------------ mobile */\n\n@media (max-width: 640px) {\n  .pcv4 {\n    font-size: 15px;\n    line-height: 1.8;\n  }\n\n  .pcv4__root {\n    padding: 4px 4px 56px;\n  }\n\n  .pcv4__title {\n    font-size: 22px;\n  }\n\n  .pcv4__abstract,\n  .pcv4__lead,\n  .pcv4__prose {\n    font-size: 15px;\n  }\n\n  .pcv4__concept {\n    margin-top: 28px;\n    padding-top: 24px;\n  }\n\n  .pcv4__concept-title {\n    font-size: 17.5px;\n  }\n\n  .pcv4__lead,\n  .pcv4__concept-body {\n    padding-left: 0;\n  }\n\n  .pcv4__compare,\n  .pcv4__compare tbody,\n  .pcv4__compare tr,\n  .pcv4__compare td {\n    display: block;\n    width: 100%;\n  }\n\n  .pcv4__compare {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare td {\n    padding: 4px 0;\n  }\n\n  .pcv4__compare td + td {\n    padding: 0 0 12px;\n    border-bottom: 1px solid var(--pcv4-line);\n  }\n\n  .pcv4__compare tr:last-child td + td {\n    border-bottom: 0;\n  }\n\n  .pcv4__compare-left {\n    border-bottom: 0 !important;\n  }\n\n  .pcv4__check {\n    grid-template-columns: 1.7em minmax(0, 1fr);\n    column-gap: 8px;\n  }\n\n  .pcv4__sheet {\n    padding: 20px 18px;\n    max-height: 92vh;\n  }\n\n  .pcv4__review-rating {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n\n  .pcv4__colophon {\n    margin-top: 40px;\n  }\n\n  .pcv4__colophon .pcv4__btn {\n    width: 100%;\n  }\n}\n\n/* ------------------------------------------------------------------ print */\n\n@media print {\n  .pcv4__root {\n    max-width: none;\n    padding: 0;\n  }\n\n  .pcv4__start,\n  .pcv4__colophon {\n    display: none;\n  }\n\n  .pcv4__concept {\n    break-inside: auto;\n  }\n\n  .pcv4__concept-head,\n  .pcv4__slot-label {\n    break-after: avoid;\n  }\n\n  .pcv4__link,\n  a {\n    color: inherit;\n    text-decoration: none;\n  }\n\n  .pcv4__quote {\n    border-left-color: #999;\n  }\n}\n"};
+  </script>
+  <script>
+    (function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+  if (root) root.__SOCRATOPIA_NOTE_V4__ = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  // post-class-note-v4.js — the reading and review surface of a 2.0 concept
+  // dossier note (design §8).
+  //
+  // Why a standalone client module instead of React components: this repo has
+  // no source tree — the frontend is compiled webpack output.  A hand-written
+  // module under resources/server/public/ is ordinary source (the selection
+  // dock lives there too), so the whole §8 behaviour is readable, testable
+  // with `node --check` and covered by a co-located smoke test.  The compiled
+  // chunk only has to hand over the note and the request context.
+  //
+  // One rule from the design that this file must not break:
+  //   * §8.9 安全 — model output reaches innerHTML only through the app's own
+  //     renderer (`window.__SOCRATOPIA_MARKDOWN_HTML__`, a sanitised markdown
+  //     + KaTeX pipeline whose last stage keeps allowDangerousHtml:false).
+  //     Everything else goes through textContent or the escaping markdown
+  //     helper below; the plain-text fallback is painted first and stays if
+  //     the renderer is absent or rejects.
+  //
+  // v4.5 (2026-12-02, owner feedback): review exit no longer throws (the key
+  // handler is scoped to the open session), the stale "回到原文" links are
+  // gone, evidence ids (`ev_…`) are stripped, and LaTeX is rendered through
+  // the app pipeline when it is available.  Self-check answers became a
+  // numbered editorial disclosure instead of a bare text link.
+  //
+  // v4.4 (2026-12-01, owner direction): the surface is a reading document,
+  // not a dashboard.  The owner reviews concepts — so the page is one
+  // column: a masthead (title + the note's one-line abstract), numbered
+  // concept sections, a colophon that holds the only two actions (start
+  // reviewing / leave), and nothing else.  No banner, no metric strip, no
+  // table of contents, no card boxes, no page background of its own: the
+  // app's own canvas shows through and only a hairline separates sections.
+  // The trajectory / key-points / hub-map / insights / open-question /
+  // supporting / profile blocks stay in the note data, off the screen.
+  // The data still lives in the note; the review session and PDF keep
+  // their job.
+  //
+  // v4.2 (2026-11-30): the surface grows the blocks the v4.5 pipeline writes —
+  // a phase-based learning trajectory, lesson key points, sourced insights,
+  // open questions that carry their anchor back to the classroom, and a
+  // hub-and-spoke concept area built around the central concept.  Every block
+  // degrades to the v4.1 shape when the note has no v4.5 fields.
+  //
+  // Copy lives in the COPY table; the keys map to the i18n namespace
+  // `concept.review.v4.*` (zh + english side by side, never a hardcoded
+  // string in the markup).
+
+  var UI_VERSION = "post-class-note-ui-v4.5";
+
+  // ------------------------------------------------------------------ copy
+
+  var COPY = {
+    chinese: {
+      incomplete: "这节笔记还不完整",
+      incompleteBody: "{n} 个概念缺少课堂证据：{titles}",
+      kept: "已保留现有内容，并标记为“待补充”。",
+      viewGaps: "查看缺口",
+      refill: "补充这一节",
+      refilling: "正在补充…",
+      refillFailed: "补充失败，重试",
+      missing: "缺少：{slots}",
+      sectionGap: "这一节的课堂讲解还没补全",
+      conceptCount: "{count} 个概念",
+      missingKept: "缺少：{slots}。已保留现有内容。",
+      expand: "展开机制与例子",
+      collapse: "收起",
+      expandAll: "展开全部",
+      collapseAll: "收起全部",
+      startReview: "开始复习",
+      exportPdf: "导出 PDF",
+      coreConcepts: "核心概念",
+      evidenceUse: "证据利用",
+      todo: "待补充",
+      concepts: "个概念",
+      story: "这节课的经过",
+      trajectory: "学习轨迹",
+      keyPoints: "本课要点",
+      insights: "这节课的领悟",
+      insightLearner: "你自己说出的",
+      insightCorrection: "纠正之后",
+      insightTutor: "伙伴点拨",
+      phaseStart: "起点",
+      phaseStuck: "卡点",
+      phaseLand: "收束",
+      phaseExtend: "延伸",
+      mental: "概念地图",
+      hubCenter: "核心",
+      groupContrast: "与核心对比",
+      groupExtends: "由核心展开",
+      groupFoundation: "前置基础",
+      groupRelated: "相关概念",
+      kindContrast: "对比",
+      kindExtends: "展开",
+      kindFoundation: "前置",
+      kindRelated: "相关",
+      openWhy: "为什么还没解决",
+      relatedConcept: "相关概念",
+      jumpBack: "回到课堂",
+      tierDeferred: "带过",
+      supporting: "其他学到的",
+      openQuestions: "还没想明白的",
+      learnerProfile: "你的表现",
+      strengths: "你讲对了",
+      misconceptions: "你卡住的地方",
+      nextSteps: "下一步",
+      checks: "自测",
+      showAnswer: "显示答案",
+      answer: "参考答案",
+      rubric: "评分要点",
+      next: "下一题",
+      nextDue: "下次复习：{when}",
+      backToNote: "回到档案",
+      againToday: "今天再看一次",
+      reviewDone: "这一轮复习完成",
+      reviewDoneBody: "你复习了 {count} 题。",
+      weakest: "最需要再看的概念",
+      ratingDistribution: "自评分布",
+      exitConfirm: "要退出复习吗？这一轮的进度会保存。",
+      exit: "退出复习",
+      cancel: "继续复习",
+      progress: "{index} / {total}",
+      scope: "范围",
+      scopeAll: "本课全部",
+      scopeWeak: "薄弱概念",
+      scopeUnmastered: "仅未掌握",
+      order: "顺序",
+      orderConcept: "概念顺序",
+      orderRandom: "随机",
+      start: "开始",
+      estimated: "{count} 题 · 约 {minutes} 分钟",
+      noItems: "这一节还没有复习题。",
+      confidenceHigh: "证据充分",
+      confidenceMid: "证据一般",
+      confidenceLow: "证据偏少",
+      evidenceCount: "{n} 条证据",
+      learnerVoice: "你当时说的",
+      textbook: "教材",
+      sources: "来源",
+      slotWhy: "为什么值得学",
+      slotMechanism: "机制",
+      slotExample: "示例",
+      slotConfuse: "易混淆",
+      slotStuck: "你卡住的地方",
+      conceptGap: "补充这段讲解",
+      refillHint: "根据这节课的对话记录重新生成这一节的讲解；已经写好的内容会保留，重新生成的段落替换原来的缺口。",
+      pdfTitle: "课后笔记",
+      pdfPartial: "部分内容待补充",
+      pdfAnswers: "复习题答案",
+      pdfQuestions: "复习题"
+    },
+    english: {
+      incomplete: "This note is not complete yet",
+      incompleteBody: "{n} concepts are missing classroom evidence: {titles}",
+      kept: "What is here is kept, and the gaps are marked for follow-up.",
+      viewGaps: "See the gaps",
+      refill: "Fill this one in",
+      refilling: "Filling it in…",
+      refillFailed: "Could not fill it in, retry",
+      missing: "Missing: {slots}",
+      sectionGap: "The class explanation for this section is still missing",
+      refillHint: "Regenerate this section's explanation from this lesson's conversation. What is already written stays; the regenerated passage replaces the gap.",
+      conceptCount: "{count} concepts",
+      missingKept: "Missing: {slots}. What is here is kept.",
+      expand: "Show the details",
+      collapse: "Collapse",
+      expandAll: "Expand all",
+      collapseAll: "Collapse all",
+      startReview: "Start reviewing",
+      exportPdf: "Export PDF",
+      coreConcepts: "Core concepts",
+      evidenceUse: "Evidence used",
+      todo: "To fill in",
+      concepts: "concepts",
+      story: "How the lesson went",
+      trajectory: "Learning journey",
+      keyPoints: "Key points",
+      insights: "What landed",
+      insightLearner: "You said it yourself",
+      insightCorrection: "After the correction",
+      insightTutor: "The companion's pointer",
+      phaseStart: "Start",
+      phaseStuck: "Sticking point",
+      phaseLand: "Landing",
+      phaseExtend: "Extension",
+      mental: "Concept map",
+      hubCenter: "Core",
+      groupContrast: "Contrasts with the core",
+      groupExtends: "Built on the core",
+      groupFoundation: "Foundations",
+      groupRelated: "Related concepts",
+      kindContrast: "contrast",
+      kindExtends: "extends",
+      kindFoundation: "foundation",
+      kindRelated: "related",
+      openWhy: "Why it is still open",
+      relatedConcept: "Related concept",
+      jumpBack: "Back to the lesson",
+      tierDeferred: "In passing",
+      supporting: "Also covered",
+      openQuestions: "Still open",
+      learnerProfile: "How you did",
+      strengths: "You got these right",
+      misconceptions: "Where you got stuck",
+      nextSteps: "Next",
+      checks: "Self check",
+      showAnswer: "Show the answer",
+      answer: "Answer",
+      rubric: "What to look for",
+      next: "Next question",
+      nextDue: "Next review: {when}",
+      backToNote: "Back to the note",
+      againToday: "See it again today",
+      reviewDone: "That is this round",
+      reviewDoneBody: "You reviewed {count} questions.",
+      weakest: "Worth another look",
+      ratingDistribution: "How you rated yourself",
+      exitConfirm: "Leave the review? This round is saved.",
+      exit: "Leave",
+      cancel: "Keep going",
+      progress: "{index} / {total}",
+      scope: "Scope",
+      scopeAll: "Everything",
+      scopeWeak: "The shaky ones",
+      scopeUnmastered: "Not mastered yet",
+      order: "Order",
+      orderConcept: "Concept order",
+      orderRandom: "Random",
+      start: "Start",
+      estimated: "{count} questions · about {minutes} min",
+      noItems: "This note has no review questions yet.",
+      confidenceHigh: "Well evidenced",
+      confidenceMid: "Partly evidenced",
+      confidenceLow: "Thin evidence",
+      evidenceCount: "{n} pieces of evidence",
+      learnerVoice: "What you said",
+      textbook: "Textbook",
+      sources: "Sources",
+      slotWhy: "Why it matters",
+      slotMechanism: "Mechanism",
+      slotExample: "Worked example",
+      slotConfuse: "Easy to confuse",
+      slotStuck: "Where you got stuck",
+      conceptGap: "Fill in this explanation",
+      refillHint: "Regenerate this section's explanation from this lesson's conversation. What is already written stays; the regenerated passage replaces the gap.",
+      pdfTitle: "Lesson notes",
+      pdfPartial: "Part of this note still needs filling in",
+      pdfAnswers: "Review answers",
+      pdfQuestions: "Review questions"
+    }
+  };
+
+  function pickLang(lang) {
+    var value = String(lang || "").toLowerCase();
+    if (value.indexOf("en") === 0) return "english";
+    return "chinese";
+  }
+
+  function t(lang, key, vars) {
+    var table = COPY[pickLang(lang)] || COPY.chinese;
+    var text = table[key];
+    if (text === undefined) text = (COPY.chinese[key] !== undefined ? COPY.chinese[key] : key);
+    if (!vars) return text;
+    return String(text).replace(/\{(\w+)\}/g, function (_all, name) {
+      return vars[name] === undefined || vars[name] === null ? "" : String(vars[name]);
+    });
+  }
+
+  // ------------------------------------------------------------------ dom
+
+  function docOf(node) {
+    if (!node) return null;
+    return node.ownerDocument || (typeof document !== "undefined" ? document : null);
+  }
+
+  function el(doc, tag, attrs, children) {
+    var node = doc.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) {
+        var value = attrs[key];
+        if (value === null || value === undefined || value === false) return;
+        if (key === "class") node.className = value;
+        else if (key === "text") node.textContent = String(value);
+        else if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2).toLowerCase(), value);
+        else if (key === "dataset" && typeof value === "object") {
+          Object.keys(value).forEach(function (dataKey) { node.dataset[dataKey] = value[dataKey]; });
+        } else if (value === true) node.setAttribute(key, "");
+        else node.setAttribute(key, String(value));
+      });
+    }
+    (children || []).forEach(function (child) {
+      if (child === null || child === undefined || child === false) return;
+      node.appendChild(typeof child === "string" || typeof child === "number" ? doc.createTextNode(String(child)) : child);
+    });
+    return node;
+  }
+
+  function clear(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function escapeHtml(text) {
+    return String(text === undefined || text === null ? "" : text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Evidence ids are bookkeeping, not reading matter: they stay in the stored
+  // dossier but never reach the page.  The model writes them as [ev_x], as
+  // （ev_x）, and sometimes bare.
+  function cleanProse(text) {
+    return String(text)
+      .replace(/\s*[（(]\s*ev_[A-Za-z0-9_-]+\s*[）)]/g, "")
+      .replace(/\s*\[ev_[A-Za-z0-9_-]+\]/g, "")
+      .replace(/\s*[，,]?\s*\bev_[A-Za-z0-9_-]+\b/g, "")
+      .replace(/[（(]\s*[）)]/g, "")
+      .replace(/[，,]\s*([。；;])/g, "$1")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s+([，。；：、！？])/g, "$1");
+  }
+
+  // A deliberately small markdown subset: bold, inline code, fenced code,
+  // bullet lists and paragraphs.  Everything is escaped first, so the result
+  // can never become live DOM.
+  function inlineNodes(doc, text) {
+    var nodes = [];
+    var source = String(text === undefined || text === null ? "" : text);
+    var pattern = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+    var last = 0;
+    var match;
+    while ((match = pattern.exec(source)) !== null) {
+      if (match.index > last) nodes.push(doc.createTextNode(cleanProse(source.slice(last, match.index))));
+      var token = match[0];
+      if (token.slice(0, 2) === "**") nodes.push(el(doc, "strong", { text: cleanProse(token.slice(2, -2)) }));
+      else nodes.push(el(doc, "code", { class: "pcv4__inline-code", text: token.slice(1, -1) }));
+      last = match.index + token.length;
+    }
+    if (last < source.length) nodes.push(doc.createTextNode(cleanProse(source.slice(last))));
+    return nodes;
+  }
+
+  function markdownNodes(doc, text) {
+    var source = String(text === undefined || text === null ? "" : text).replace(/\r\n/g, "\n");
+    var blocks = source.split(/\n{2,}/);
+    var out = [];
+    blocks.forEach(function (block) {
+      var trimmed = block.replace(/^\s+|\s+$/g, "");
+      if (!trimmed) return;
+      var fence = /^```([a-zA-Z0-9+#-]*)\n([\s\S]*?)\n?```$/.exec(trimmed);
+      if (fence) {
+        out.push(el(doc, "pre", { class: "pcv4__code" }, [el(doc, "code", { text: fence[2] })]));
+        return;
+      }
+      var lines = trimmed.split("\n");
+      var isList = lines.every(function (line) { return /^\s*([-*•]|\d+[.)])\s+/.test(line); });
+      if (isList) {
+        var list = el(doc, "ul", { class: "pcv4__list" });
+        lines.forEach(function (line) {
+          var item = el(doc, "li", {});
+          inlineNodes(doc, line.replace(/^\s*([-*•]|\d+[.)])\s+/, "")).forEach(function (node) { item.appendChild(node); });
+          list.appendChild(item);
+        });
+        out.push(list);
+        return;
+      }
+      var paragraph = el(doc, "p", { class: "pcv4__p" });
+      lines.forEach(function (line, index) {
+        if (index) paragraph.appendChild(doc.createElement("br"));
+        inlineNodes(doc, line).forEach(function (node) { paragraph.appendChild(node); });
+      });
+      out.push(paragraph);
+    });
+    return out;
+  }
+
+  function appendMarkdown(doc, host, text) {
+    markdownNodes(doc, text).forEach(function (node) { host.appendChild(node); });
+  }
+
+  // The app already owns a sanitised markdown + KaTeX pipeline
+  // (window.__SOCRATOPIA_MARKDOWN_HTML__, installed by the page bundle).  Use it
+  // only for text that actually carries math: it renders asynchronously, so the
+  // plain fallback is painted first and replaced when the HTML arrives.  The
+  // HTML is produced by rehype-stringify with allowDangerousHtml:false, so raw
+  // model HTML is already escaped.
+  function hasMath(text) {
+    var source = String(text === undefined || text === null ? "" : text);
+    return /\$[^$\n]+\$/.test(source) || /\$\$[\s\S]+?\$\$/.test(source);
+  }
+
+  function appendRich(doc, host, text) {
+    var source = String(text === undefined || text === null ? "" : text);
+    var render = (typeof window !== "undefined") ? window.__SOCRATOPIA_MARKDOWN_HTML__ : null;
+    if (typeof render === "function" && hasMath(source)) {
+      appendMarkdown(doc, host, source);
+      try {
+        render(cleanProse(source)).then(function (html) {
+          if (typeof html === "string" && html) {
+            host.innerHTML = html;
+            if (host.classList) host.classList.add("pcv4__rich");
+          }
+        }).catch(function () {});
+      } catch (error) {
+        // The plain fallback is already on screen.
+      }
+      return;
+    }
+    appendMarkdown(doc, host, source);
+  }
+
+  // ------------------------------------------------------------------ data
+
+  function noteOf(summary) {
+    if (!summary || typeof summary !== "object") return null;
+    if (summary.note && typeof summary.note === "object" && Array.isArray(summary.note.concepts)) return summary.note;
+    if (summary.schemaVersion === 4 && Array.isArray(summary.concepts)) return summary;
+    return null;
+  }
+
+  function conceptsOf(note) {
+    return (note && Array.isArray(note.concepts)) ? note.concepts : [];
+  }
+
+  function slotNameOf(gap) {
+    var text = String(gap === undefined || gap === null ? "" : gap).trim();
+    if (!text) return "";
+    var match = /^([^:：]{1,24})[:：]/.exec(text);
+    return match ? match[1].trim() : text.slice(0, 24);
+  }
+
+  function gapsOfDossier(dossier) {
+    var gaps = (dossier && Array.isArray(dossier.gaps)) ? dossier.gaps : [];
+    return gaps.map(slotNameOf).filter(Boolean);
+  }
+
+  function conceptTitle(dossier, index) {
+    if (!dossier) return "";
+    if (dossier.title) return String(dossier.title);
+    return String(index + 1);
+  }
+
+  // ---- v4.5 blocks: the hub, the journey, the takeaways, the insights ----
+
+  var HUB_KINDS = ["contrast", "extends", "foundation", "related"];
+
+  function hubOf(note) {
+    var lesson = (note && note.lesson) || {};
+    var hub = lesson.conceptHub;
+    if (!hub || !hub.centerId) return null;
+    var byId = {};
+    conceptsOf(note).forEach(function (dossier) { byId[dossier.conceptId] = dossier; });
+    if (!byId[hub.centerId]) return null;
+    var branches = [];
+    (Array.isArray(hub.branches) ? hub.branches : []).forEach(function (branch) {
+      if (!branch || !branch.conceptId || !byId[branch.conceptId]) return;
+      var kind = String(branch.kind || "related");
+      if (HUB_KINDS.indexOf(kind) < 0) kind = "related";
+      branches.push({ conceptId: branch.conceptId, kind: kind, relation: String(branch.relation || "") });
+    });
+    return { centerId: hub.centerId, branches: branches, byId: byId };
+  }
+
+  // The card order: the centre first, then the branches in hub order, then
+  // whatever the hub did not reach.
+  function orderedConcepts(note) {
+    var concepts = conceptsOf(note);
+    var hub = hubOf(note);
+    if (!hub) return concepts;
+    var out = [hub.byId[hub.centerId]];
+    hub.branches.forEach(function (branch) {
+      var dossier = hub.byId[branch.conceptId];
+      if (dossier && out.indexOf(dossier) < 0) out.push(dossier);
+    });
+    concepts.forEach(function (dossier) {
+      if (out.indexOf(dossier) < 0) out.push(dossier);
+    });
+    return out;
+  }
+
+  function keyPointsOf(note) {
+    var lesson = (note && note.lesson) || {};
+    return (Array.isArray(lesson.keyPoints) ? lesson.keyPoints : []).filter(function (point) {
+      return point && point.text;
+    });
+  }
+
+  function trajectoryOf(note) {
+    var lesson = (note && note.lesson) || {};
+    return (Array.isArray(lesson.trajectory) ? lesson.trajectory : []).filter(function (segment) {
+      return segment && segment.text;
+    });
+  }
+
+  function insightsOf(note) {
+    var lesson = (note && note.lesson) || {};
+    return (Array.isArray(lesson.insights) ? lesson.insights : []).filter(function (insight) {
+      return insight && insight.text;
+    });
+  }
+
+  function noteHashOf(note) {
+    var provenance = (note && note.provenance) || {};
+    return String(provenance.sourceHash || "") + "|" + String(provenance.generatedAt || "");
+  }
+
+  function noteIdOf(note, fallback) {
+    if (note && note.conversationId) return String(note.conversationId);
+    return String(fallback || "note");
+  }
+
+  function storageKey(noteId, kind) {
+    return "post-class-note:" + noteId + ":" + kind;
+  }
+
+  function readStore(store, key) {
+    try {
+      if (!store) return null;
+      var raw = store.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeStore(store, key, value) {
+    try {
+      if (!store) return;
+      store.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      // A full or blocked storage must not break the note.
+    }
+  }
+
+  function confirmLeave(message) {
+    try {
+      if (typeof window !== "undefined" && typeof window.confirm === "function") return window.confirm(message);
+    } catch (error) {
+      return false;
+    }
+    return false;
+  }
+
+  // ------------------------------------------------------------------ mount
+
+  function mount(container, options) {
+    var opts = options || {};
+    var doc = docOf(container);
+    if (!doc) return function () {};
+    var summary = opts.summary || null;
+    var note = noteOf(summary);
+    if (!note) return function () {};
+
+    var lang = pickLang(opts.lang);
+    var ctx = opts.ctx || {};
+    var store = opts.storage || (typeof localStorage !== "undefined" ? localStorage : null);
+    var noteId = noteIdOf(note, ctx.conversationId);
+    var hash = noteHashOf(note);
+
+    var state = {
+      summary: summary,
+      note: note,
+      concepts: conceptsOf(note),
+      pending: Object.create(null),
+      review: null
+    };
+    var closeReview = null;
+
+    // --- the shell --------------------------------------------------------
+    // One column, no boxes: masthead, the concept sequence, a colophon.
+    clear(container);
+    container.className = (container.className ? container.className + " " : "") + "pcv4";
+
+    var root = el(doc, "div", { class: "pcv4__root" });
+    container.appendChild(root);
+
+    var masthead = el(doc, "header", { class: "pcv4__masthead" });
+    var body = el(doc, "div", { class: "pcv4__body" });
+    var colophon = el(doc, "footer", { class: "pcv4__colophon" });
+    root.appendChild(masthead);
+    root.appendChild(body);
+    root.appendChild(colophon);
+
+    // --- the masthead -----------------------------------------------------
+    // A paper title block: the lesson title, then its abstract.  Nothing to
+    // click, no counters, no badge wall.
+    function renderMasthead() {
+      clear(masthead);
+      var lesson = state.note.lesson || {};
+      masthead.appendChild(el(doc, "h1", { class: "pcv4__title", text: lesson.title || t(lang, "coreConcepts") }));
+      if (lesson.oneLine) {
+        var abstract = el(doc, "div", { class: "pcv4__abstract" });
+        appendRich(doc, abstract, lesson.oneLine);
+        masthead.appendChild(abstract);
+      }
+      // A quiet way in for a long document: the same review session as the
+      // colophon, without a button wall at the top.
+      if (reviewItems().length) {
+        masthead.appendChild(el(doc, "button", {
+          type: "button",
+          class: "pcv4__start",
+          text: t(lang, "startReview"),
+          onclick: function () { openReview(); }
+        }));
+      }
+    }
+
+    // --- deep link (§8.3) -------------------------------------------------
+    function conceptFromHash() {
+      var match = /^#concept-(.+)$/.exec(String((ctx.location && ctx.location.hash) || ""));
+      if (!match) return null;
+      try { return decodeURIComponent(match[1]); } catch (error) { return match[1]; }
+    }
+
+    // --- scroll helpers ---------------------------------------------------
+    function cssEscape(value) {
+      if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") return CSS.escape(String(value));
+      return String(value).replace(/["\\]/g, "\\$&");
+    }
+
+    function scrollToConcept(conceptId) {
+      if (!conceptId) return;
+      var node = container.querySelector('[data-concept-id="' + cssEscape(conceptId) + '"]');
+      if (node && node.scrollIntoView) node.scrollIntoView({ block: "start" });
+    }
+
+    function conceptTitleOfId(conceptId) {
+      var title = "";
+      state.concepts.forEach(function (dossier) {
+        if (dossier.conceptId === conceptId) title = conceptTitle(dossier, 0);
+      });
+      return title;
+    }
+
+    // --- one concept section (paper typesetting, v4.4) ---------------------
+    // A numbered section of a reading document: number + title on one line,
+    // the lead line below, then the dossier slots in reading order.  Nothing
+    // is collapsed and nothing is boxed — the reader asked for a document,
+    // not a dashboard.
+    function renderCard(dossier, index) {
+      var id = String(dossier.conceptId || index);
+      var gaps = gapsOfDossier(dossier);
+      var pendingState = state.pending[id];
+      var pending = !!(pendingState && pendingState.promise);
+      var failed = !!(pendingState && pendingState.error);
+
+      var card = el(doc, "article", {
+        class: "pcv4__concept",
+        id: "concept-" + id,
+        dataset: { conceptId: id }
+      });
+
+      var head = el(doc, "header", { class: "pcv4__concept-head" });
+      head.appendChild(el(doc, "h2", { class: "pcv4__concept-title" }, [
+        el(doc, "span", { class: "pcv4__concept-num", "aria-hidden": "true", text: String(index + 1) }),
+        el(doc, "span", { class: "pcv4__concept-name", text: conceptTitle(dossier, index) })
+      ]));
+      card.appendChild(head);
+
+      var oneLine = el(doc, "div", { class: "pcv4__lead" });
+      appendRich(doc, oneLine, dossier.oneLine || "");
+      card.appendChild(oneLine);
+
+      var cardBody = el(doc, "div", {
+        class: "pcv4__concept-body",
+        id: "pcv4-body-" + id
+      });
+      cardBody.appendChild(renderCardBody(doc, dossier));
+      card.appendChild(cardBody);
+
+      // The gap line stays actionable but says only what the reader needs:
+      // this section is unfinished, plus the refill button.
+      if (gaps.length) {
+        var gapLine = el(doc, "p", { class: "pcv4__concept-gaps" });
+        gapLine.appendChild(el(doc, "span", { text: t(lang, "sectionGap") }));
+        var refillButton = el(doc, "button", {
+          type: "button",
+          class: "pcv4__link",
+          title: t(lang, "refillHint"),
+          text: pending ? t(lang, "refilling") : (failed ? t(lang, "refillFailed") : t(lang, "conceptGap")),
+          disabled: pending,
+          onclick: function () { refill(id); }
+        });
+        gapLine.appendChild(refillButton);
+        card.appendChild(gapLine);
+      }
+
+      return card;
+    }
+
+    function section(title, node) {
+      var host = el(doc, "section", { class: "pcv4__slot" });
+      host.appendChild(el(doc, "h4", { class: "pcv4__slot-label", text: title }));
+      host.appendChild(node);
+      return host;
+    }
+
+    function renderCardBody(doc, dossier) {
+      var host = el(doc, "div", { class: "pcv4__slots" });
+
+      if (dossier.why) {
+        var why = el(doc, "div", { class: "pcv4__prose" });
+        appendRich(doc, why, dossier.why);
+        host.appendChild(section(t(lang, "slotWhy"), why));
+      }
+
+      if (dossier.mechanism && Array.isArray(dossier.mechanism.steps) && dossier.mechanism.steps.length) {
+        var steps = el(doc, "ol", { class: "pcv4__steps" });
+        dossier.mechanism.steps.forEach(function (step) {
+          var item = el(doc, "li", { class: "pcv4__step" });
+          item.appendChild(el(doc, "span", { class: "pcv4__step-dot", "aria-hidden": "true" }));
+          var text = el(doc, "div", { class: "pcv4__step-text" });
+          appendRich(doc, text, (step && step.text) || "");
+          item.appendChild(text);
+          steps.appendChild(item);
+        });
+        host.appendChild(section(t(lang, "slotMechanism"), steps));
+      }
+
+      if (dossier.workedExample) {
+        var example = el(doc, "div", { class: "pcv4__example" });
+        var exampleCode = String(dossier.workedExample.code || "");
+        if (exampleCode) {
+          if (/^\s*\$\$[\s\S]*\$\$\s*$/.test(exampleCode)) {
+            var codeMath = el(doc, "div", { class: "pcv4__math pcv4__math--block" });
+            appendRich(doc, codeMath, exampleCode);
+            example.appendChild(codeMath);
+          } else {
+            example.appendChild(el(doc, "pre", { class: "pcv4__code" }, [el(doc, "code", { text: exampleCode })]));
+          }
+        }
+        var exampleOutput = String(dossier.workedExample.output || "");
+        if (exampleOutput) {
+          if (/^\s*\$\$[\s\S]*\$\$\s*$/.test(exampleOutput)) {
+            var outputMath = el(doc, "div", { class: "pcv4__math pcv4__math--block" });
+            appendRich(doc, outputMath, exampleOutput);
+            example.appendChild(outputMath);
+          } else {
+            example.appendChild(el(doc, "pre", { class: "pcv4__code pcv4__code--output" }, [el(doc, "code", { text: exampleOutput })]));
+          }
+        }
+        if (dossier.workedExample.explanation) {
+          var explain = el(doc, "div", { class: "pcv4__prose" });
+          appendRich(doc, explain, dossier.workedExample.explanation);
+          example.appendChild(explain);
+        }
+        host.appendChild(section(t(lang, "slotExample"), example));
+      }
+
+      if (Array.isArray(dossier.contrast) && dossier.contrast.length) {
+        var table = el(doc, "table", { class: "pcv4__compare" });
+        var tbody = el(doc, "tbody", {});
+        dossier.contrast.slice(0, 3).forEach(function (pair) {
+          var row = el(doc, "tr", {});
+          var left = el(doc, "td", { class: "pcv4__compare-left" });
+          appendRich(doc, left, (pair && (pair.withConcept || pair.concept || pair.left || pair.name)) || "");
+          var right = el(doc, "td", { class: "pcv4__compare-right" });
+          appendRich(doc, right, (pair && (pair.boundary || pair.right || pair.detail)) || "");
+          row.appendChild(left);
+          row.appendChild(right);
+          tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        host.appendChild(section(t(lang, "slotConfuse"), table));
+      }
+
+      if (dossier.misconception) {
+        var mis = el(doc, "div", { class: "pcv4__misconception" });
+        if (dossier.misconception.learnerBelief) {
+          var belief = el(doc, "blockquote", { class: "pcv4__quote" });
+          appendRich(doc, belief, String(dossier.misconception.learnerBelief));
+          mis.appendChild(belief);
+        }
+        if (dossier.misconception.correction) {
+          var correction = el(doc, "div", { class: "pcv4__prose" });
+          appendRich(doc, correction, dossier.misconception.correction);
+          mis.appendChild(correction);
+        }
+        host.appendChild(section(t(lang, "slotStuck"), mis));
+      }
+
+      if (Array.isArray(dossier.learnerVoice) && dossier.learnerVoice.length) {
+        var voice = el(doc, "ul", { class: "pcv4__voices" });
+        dossier.learnerVoice.slice(0, 3).forEach(function (item) {
+          var line = el(doc, "li", { class: "pcv4__voice" });
+          var voiceQuote = el(doc, "blockquote", { class: "pcv4__quote" });
+          appendRich(doc, voiceQuote, String((item && item.quote) || ""));
+          line.appendChild(voiceQuote);
+          voice.appendChild(line);
+        });
+        host.appendChild(section(t(lang, "learnerVoice"), voice));
+      }
+
+      if (dossier.textbookAnchor) {
+        var anchor = el(doc, "div", { class: "pcv4__anchor" });
+        if (dossier.textbookAnchor.page !== undefined && dossier.textbookAnchor.page !== null) {
+          anchor.appendChild(el(doc, "div", { class: "pcv4__meta", text: "p. " + dossier.textbookAnchor.page }));
+        }
+        if (dossier.textbookAnchor.original) {
+          var original = el(doc, "div", { class: "pcv4__anchor-original" });
+          appendRich(doc, original, dossier.textbookAnchor.original);
+          anchor.appendChild(original);
+        }
+        if (dossier.textbookAnchor.translation) {
+          var translation = el(doc, "div", { class: "pcv4__anchor-translation" });
+          appendRich(doc, translation, dossier.textbookAnchor.translation);
+          anchor.appendChild(translation);
+        }
+        host.appendChild(section(t(lang, "textbook"), anchor));
+      }
+
+      if (Array.isArray(dossier.checks) && dossier.checks.length) {
+        var checks = el(doc, "div", { class: "pcv4__checks" });
+        dossier.checks.slice(0, 2).forEach(function (check, checkIndex) {
+          var item = el(doc, "div", { class: "pcv4__check" });
+          item.appendChild(el(doc, "span", {
+            class: "pcv4__check-index",
+            "aria-hidden": "true",
+            text: String(checkIndex + 1).padStart(2, "0")
+          }));
+          var main = el(doc, "div", { class: "pcv4__check-main" });
+          var prompt = el(doc, "div", { class: "pcv4__check-prompt" });
+          appendRich(doc, prompt, String((check && check.prompt) || ""));
+          main.appendChild(prompt);
+
+          var answerId = "pcv4-answer-" + (dossier.id || "concept") + "-" + checkIndex;
+          var answer = el(doc, "div", { class: "pcv4__check-answer", id: answerId, hidden: true });
+          answer.appendChild(el(doc, "div", { class: "pcv4__check-answer-label", text: t(lang, "answer") }));
+          var answerText = el(doc, "div", { class: "pcv4__prose" });
+          appendRich(doc, answerText, (check && check.answer) || "");
+          answer.appendChild(answerText);
+          if (check && check.rubric) {
+            var rubric = el(doc, "div", { class: "pcv4__meta" });
+            appendRich(doc, rubric, check.rubric);
+            answer.appendChild(rubric);
+          }
+
+          var answerToggle = el(doc, "button", {
+            type: "button",
+            class: "pcv4__answer-toggle",
+            "aria-expanded": "false",
+            "aria-controls": answerId
+          });
+          var answerToggleText = el(doc, "span", { class: "pcv4__answer-toggle-text", text: t(lang, "showAnswer") });
+          answerToggle.appendChild(answerToggleText);
+          answerToggle.appendChild(el(doc, "span", { class: "pcv4__chevron", "aria-hidden": "true" }));
+          answerToggle.addEventListener("click", function () {
+            var opening = answer.hasAttribute("hidden");
+            if (opening) answer.removeAttribute("hidden");
+            else answer.setAttribute("hidden", "");
+            answerToggle.setAttribute("aria-expanded", opening ? "true" : "false");
+            if (opening) answerToggle.classList.add("is-open");
+            else answerToggle.classList.remove("is-open");
+            answerToggleText.textContent = opening ? t(lang, "collapse") : t(lang, "showAnswer");
+          });
+
+          main.appendChild(answerToggle);
+          main.appendChild(answer);
+          item.appendChild(main);
+          checks.appendChild(item);
+        });
+        host.appendChild(section(t(lang, "checks"), checks));
+      }
+
+      if (Array.isArray(dossier.sources) && dossier.sources.length) {
+        var sources = el(doc, "ul", { class: "pcv4__sources" });
+        dossier.sources.slice(0, 8).forEach(function (source, sourceIndex) {
+          var item = el(doc, "li", { class: "pcv4__source" });
+          item.appendChild(el(doc, "span", { class: "pcv4__source-num", text: String(sourceIndex + 1) + "." }));
+          var sourceBody = el(doc, "div", { class: "pcv4__source-body" });
+          if (source && source.quote) {
+            var sourceQuote = el(doc, "blockquote", { class: "pcv4__quote pcv4__quote--clip" });
+            appendRich(doc, sourceQuote, String(source.quote));
+            sourceBody.appendChild(sourceQuote);
+          }
+          item.appendChild(sourceBody);
+          sources.appendChild(item);
+        });
+        host.appendChild(section(t(lang, "sources"), sources));
+      }
+
+      return host;
+    }
+
+    // --- the body (v4.4: the concept dossiers, nothing else) --------------
+    // The owner reviews concepts.  The journey, the takeaways, the hub map,
+    // the supporting index, the insights, the open questions and the profile
+    // all stay in the note's data — they are just not on this page any more.
+    function renderBody() {
+      clear(body);
+      var concepts = el(doc, "div", { class: "pcv4__concepts" });
+      orderedConcepts(state.note).forEach(function (dossier, index) {
+        concepts.appendChild(renderCard(dossier, index));
+      });
+      body.appendChild(concepts);
+    }
+
+    // --- the colophon: the review entry, and nothing else -----------------
+    function renderColophon() {
+      clear(colophon);
+      colophon.appendChild(el(doc, "span", {
+        class: "pcv4__colophon-meta",
+        text: t(lang, "conceptCount", { count: state.concepts.length })
+      }));
+      if (reviewItems().length) {
+        colophon.appendChild(el(doc, "button", {
+          type: "button",
+          class: "pcv4__btn",
+          text: t(lang, "startReview"),
+          onclick: function () { openReview(); }
+        }));
+      }
+    }
+
+    function render() {
+      renderMasthead();
+      renderBody();
+      renderColophon();
+    }
+
+    // --- 「补充这一节」 (§8.6) -------------------------------------------
+    function refill(conceptId) {
+      if (!conceptId) return Promise.resolve({ ok: false });
+      if (state.pending[conceptId]) return state.pending[conceptId].promise;
+      var runner = (typeof opts.retryConcept === "function") ? opts.retryConcept : null;
+      if (!runner) return Promise.resolve({ ok: false });
+      state.pending[conceptId] = { promise: null, error: null };
+      render();
+      var promise = Promise.resolve()
+        .then(function () { return runner(conceptId); })
+        .then(function (result) {
+          var updated = result && result.note ? result.note : (result && result.summary && result.summary.note);
+          if (updated) {
+            state.note = updated;
+            state.summary = result.summary || state.summary;
+            state.concepts = conceptsOf(state.note);
+          }
+          delete state.pending[conceptId];
+          render();
+          return { ok: true, result: result };
+        })
+        .catch(function (error) {
+          // The section keeps its old content; its gap footnote says what happened.
+          state.pending[conceptId] = { promise: null, error: error };
+          render();
+          return { ok: false, error: error };
+        });
+      state.pending[conceptId].promise = promise;
+      return promise;
+    }
+
+    // --- the review session (§8.5) ---------------------------------------
+    var RATINGS = [
+      { value: 1, zh: "忘记了", en: "Forgot", days: 0 },
+      { value: 2, zh: "很吃力", en: "Hard", days: 1 },
+      { value: 3, zh: "基本掌握", en: "Got it", days: 3 },
+      { value: 4, zh: "能讲清楚", en: "Can teach it", days: 7 }
+    ];
+
+    function ratingLabel(value) {
+      for (var i = 0; i < RATINGS.length; i++) if (RATINGS[i].value === value) return RATINGS[i][pickLang(lang)] || RATINGS[i].zh;
+      return "";
+    }
+
+    function nextDueLabel(value) {
+      var rating = null;
+      for (var i = 0; i < RATINGS.length; i++) if (RATINGS[i].value === value) rating = RATINGS[i];
+      if (!rating) return "";
+      if (rating.value === 1) return t(lang, "againToday");
+      if (rating.days === 1) return "明天 / tomorrow";
+      return "+" + rating.days + " " + t(lang, "days");
+    }
+
+    function reviewItems() {
+      var review = state.note.review || {};
+      return Array.isArray(review.items) ? review.items : [];
+    }
+
+    function weakConceptIds() {
+      var ids = {};
+      state.concepts.forEach(function (dossier) {
+        if (gapsOfDossier(dossier).length || Number(dossier.confidence) < 0.6) ids[dossier.conceptId] = true;
+      });
+      return ids;
+    }
+
+    function unmasteredConceptIds(results) {
+      var ids = {};
+      (results || []).forEach(function (result) {
+        if (result && result.rating <= 2) ids[result.conceptId] = true;
+      });
+      return ids;
+    }
+
+    function openReview() {
+      var items = reviewItems();
+      if (!items.length) return;
+      var overlay = el(doc, "div", { class: "pcv4__overlay", role: "dialog", "aria-modal": "true", "aria-label": t(lang, "startReview") });
+      var sheet = el(doc, "div", { class: "pcv4__sheet" });
+      overlay.appendChild(sheet);
+      container.appendChild(overlay);
+
+      var scope = "all";
+      var order = "concept";
+      var previous = readStore(store, storageKey(noteId, "review")) || null;
+      var results = previous && previous.hash === hash && Array.isArray(previous.results) ? previous.results : [];
+      var reviewKeyHandler = null;
+
+      function scopedItems() {
+        var list = items.slice();
+        if (scope === "weak") {
+          var weak = weakConceptIds();
+          list = list.filter(function (item) { return weak[item.conceptId]; });
+        } else if (scope === "unmastered") {
+          var un = unmasteredConceptIds(results);
+          list = list.filter(function (item) { return un[item.conceptId]; });
+        }
+        if (order === "random") {
+          list.sort(function () { return Math.random() - 0.5; });
+        }
+        return list;
+      }
+
+      function setup() {
+        clear(sheet);
+        sheet.appendChild(el(doc, "h3", { class: "pcv4__sheet-title", text: t(lang, "startReview") }));
+        var scopeField = el(doc, "fieldset", { class: "pcv4__fieldset" });
+        scopeField.appendChild(el(doc, "legend", { class: "pcv4__legend", text: t(lang, "scope") }));
+        [["all", t(lang, "scopeAll")], ["weak", t(lang, "scopeWeak")], ["unmastered", t(lang, "scopeUnmastered")]].forEach(function (option) {
+          var id = "pcv4-scope-" + option[0];
+          var label = el(doc, "label", { class: "pcv4__radio", for: id });
+          label.appendChild(el(doc, "input", {
+            type: "radio", id: id, name: "pcv4-scope", value: option[0],
+            checked: scope === option[0],
+            onchange: function () { scope = option[0]; updateEstimate(); }
+          }));
+          label.appendChild(el(doc, "span", { text: option[1] }));
+          scopeField.appendChild(label);
+        });
+        sheet.appendChild(scopeField);
+
+        var orderField = el(doc, "fieldset", { class: "pcv4__fieldset" });
+        orderField.appendChild(el(doc, "legend", { class: "pcv4__legend", text: t(lang, "order") }));
+        [["concept", t(lang, "orderConcept")], ["random", t(lang, "orderRandom")]].forEach(function (option) {
+          var id = "pcv4-order-" + option[0];
+          var label = el(doc, "label", { class: "pcv4__radio", for: id });
+          label.appendChild(el(doc, "input", {
+            type: "radio", id: id, name: "pcv4-order", value: option[0],
+            checked: order === option[0],
+            onchange: function () { order = option[0]; updateEstimate(); }
+          }));
+          label.appendChild(el(doc, "span", { text: option[1] }));
+          orderField.appendChild(label);
+        });
+        sheet.appendChild(orderField);
+
+        var estimate = el(doc, "div", { class: "pcv4__estimate" });
+        sheet.appendChild(estimate);
+        function updateEstimate() {
+          var count = scopedItems().length;
+          estimate.textContent = t(lang, "estimated", { count: count, minutes: Math.max(1, Math.round(count * 0.5)) });
+        }
+        updateEstimate();
+
+        var actions = el(doc, "div", { class: "pcv4__sheet-actions" });
+        actions.appendChild(el(doc, "button", {
+          type: "button", class: "pcv4__btn", text: t(lang, "cancel"),
+          onclick: function () { close(); }
+        }));
+        actions.appendChild(el(doc, "button", {
+          type: "button", class: "pcv4__btn pcv4__btn--primary", text: t(lang, "start"),
+          onclick: function () {
+            var list = scopedItems();
+            if (!list.length) return;
+            startSession(list);
+          }
+        }));
+        sheet.appendChild(actions);
+      }
+
+      function startSession(list) {
+        clear(sheet);
+        var session = { list: list, index: 0, results: [], revealed: false, rating: null, queue: list.slice() };
+        state.review = session;
+
+        var progress = el(doc, "div", { class: "pcv4__review-progress" });
+        var questionHost = el(doc, "div", { class: "pcv4__review-question" });
+        var answerHost = el(doc, "div", { class: "pcv4__review-answer", "aria-live": "polite" });
+        var ratingHost = el(doc, "div", { class: "pcv4__review-rating", role: "group", "aria-label": t(lang, "startReview") });
+        var footer = el(doc, "div", { class: "pcv4__review-footer" });
+
+        sheet.appendChild(progress);
+        sheet.appendChild(questionHost);
+        sheet.appendChild(answerHost);
+        sheet.appendChild(ratingHost);
+        sheet.appendChild(footer);
+
+        function current() { return session.queue[session.index]; }
+
+        function conceptTitleOf(conceptId) {
+          return conceptTitleOfId(conceptId);
+        }
+
+        function draw() {
+          var item = current();
+          if (!item) return finish();
+          clear(progress);
+          progress.appendChild(el(doc, "span", { class: "pcv4__review-count", text: t(lang, "progress", { index: session.index + 1, total: session.queue.length }) }));
+          progress.appendChild(el(doc, "span", { class: "pcv4__review-concept", text: conceptTitleOf(item.conceptId) }));
+          progress.appendChild(el(doc, "span", { class: "pcv4__review-type", text: String(item.type || "") }));
+
+          clear(questionHost);
+          var prompt = el(doc, "p", { class: "pcv4__review-prompt" });
+          appendRich(doc, prompt, String(item.prompt || ""));
+          questionHost.appendChild(prompt);
+
+          clear(answerHost);
+          clear(ratingHost);
+          clear(footer);
+          session.revealed = false;
+          session.rating = null;
+
+          var reveal = el(doc, "button", {
+            type: "button", class: "pcv4__btn pcv4__btn--primary", text: t(lang, "showAnswer"),
+            onclick: function () { revealAnswer(); }
+          });
+          questionHost.appendChild(reveal);
+
+          function revealAnswer() {
+            if (session.revealed) return;
+            session.revealed = true;
+            clear(questionHost);
+            questionHost.appendChild(prompt);
+            clear(answerHost);
+            var answer = el(doc, "div", { class: "pcv4__review-answer-text" });
+            appendRich(doc, answer, item.answer || "");
+            answerHost.appendChild(answer);
+            if (item.rubric) {
+              var rubric = el(doc, "div", { class: "pcv4__meta" });
+              appendRich(doc, rubric, item.rubric);
+              answerHost.appendChild(rubric);
+            }
+            if (answerHost.setAttribute) answerHost.setAttribute("aria-live", "polite");
+            drawRating();
+            if (answerHost.focus) answerHost.focus();
+          }
+
+          function drawRating() {
+            clear(ratingHost);
+            RATINGS.forEach(function (rating) {
+              var button = el(doc, "button", {
+                type: "button",
+                class: "pcv4__rate pcv4__rate--" + rating.value,
+                "aria-pressed": "false",
+                onclick: function () { rate(rating.value); }
+              });
+              button.appendChild(el(doc, "span", { class: "pcv4__rate-number", text: String(rating.value) }));
+              button.appendChild(el(doc, "span", { class: "pcv4__rate-label", text: ratingLabel(rating.value) }));
+              ratingHost.appendChild(button);
+            });
+          }
+
+          function rate(value) {
+            if (!session.revealed) return;
+            session.rating = value;
+            var item = current();
+            session.results.push({ itemId: item.itemId, conceptId: item.conceptId, rating: value });
+            if (value <= 2) session.queue.push(item); // 1-2 come back in this round
+            writeStore(store, storageKey(noteId, "review"), { hash: hash, results: session.results });
+            Array.prototype.forEach.call(ratingHost.childNodes, function (node) {
+              var number = node.querySelector ? node.querySelector(".pcv4__rate-number") : null;
+              var pressed = number && number.textContent === String(value);
+              node.setAttribute("aria-pressed", pressed ? "true" : "false");
+            });
+            clear(footer);
+            footer.appendChild(el(doc, "div", { class: "pcv4__review-due", text: t(lang, "nextDue", { when: nextDueLabel(value) }) }));
+            footer.appendChild(el(doc, "button", {
+              type: "button", class: "pcv4__btn pcv4__btn--primary", text: t(lang, "next"),
+              onclick: function () { session.index += 1; draw(); }
+            }));
+            footer.appendChild(el(doc, "button", {
+              type: "button", class: "pcv4__link", text: t(lang, "backToNote"),
+              onclick: function () { close(); }
+            }));
+          }
+
+          function finish() {
+            clear(progress); clear(questionHost); clear(answerHost); clear(ratingHost); clear(footer);
+            var counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+            var byConcept = {};
+            session.results.forEach(function (result) {
+              counts[result.rating] = (counts[result.rating] || 0) + 1;
+              if (!byConcept[result.conceptId]) byConcept[result.conceptId] = [];
+              byConcept[result.conceptId].push(result.rating);
+            });
+            progress.appendChild(el(doc, "h3", { class: "pcv4__review-title", text: t(lang, "reviewDone") }));
+            progress.appendChild(el(doc, "p", { class: "pcv4__review-body", text: t(lang, "reviewDoneBody", { count: session.results.length }) }));
+
+            var distribution = el(doc, "div", { class: "pcv4__review-distribution" });
+            distribution.appendChild(el(doc, "div", { class: "pcv4__review-subtitle", text: t(lang, "ratingDistribution") }));
+            RATINGS.forEach(function (rating) {
+              var row = el(doc, "div", { class: "pcv4__review-dist-row" });
+              row.appendChild(el(doc, "span", { text: ratingLabel(rating.value) }));
+              row.appendChild(el(doc, "span", { class: "pcv4__review-dist-count", text: String(counts[rating.value] || 0) }));
+              distribution.appendChild(row);
+            });
+            progress.appendChild(distribution);
+
+            var weakest = el(doc, "div", { class: "pcv4__review-weakest" });
+            weakest.appendChild(el(doc, "div", { class: "pcv4__review-subtitle", text: t(lang, "weakest") }));
+            var ranked = Object.keys(byConcept).map(function (conceptId) {
+              var ratings = byConcept[conceptId];
+              var sum = ratings.reduce(function (a, b) { return a + b; }, 0);
+              return { conceptId: conceptId, average: sum / ratings.length };
+            }).sort(function (a, b) { return a.average - b.average; }).slice(0, 3);
+            ranked.forEach(function (entry) {
+              var item = el(doc, "div", { class: "pcv4__review-weak-item" });
+              item.appendChild(el(doc, "span", { text: conceptTitleOf(entry.conceptId) }));
+              var back = el(doc, "button", {
+                type: "button", class: "pcv4__link", text: t(lang, "backToNote"),
+                onclick: function () {
+                  close();
+                  scrollToConcept(entry.conceptId);
+                }
+              });
+              item.appendChild(back);
+              weakest.appendChild(item);
+            });
+            progress.appendChild(weakest);
+
+            var actions = el(doc, "div", { class: "pcv4__sheet-actions" });
+            actions.appendChild(el(doc, "button", {
+              type: "button", class: "pcv4__btn pcv4__btn--primary", text: t(lang, "cancel"),
+              onclick: function () { close(); }
+            }));
+            progress.appendChild(actions);
+          }
+
+          if (doc.addEventListener) {
+            if (doc.removeEventListener && reviewKeyHandler) {
+              doc.removeEventListener("keydown", reviewKeyHandler);
+            }
+            reviewKeyHandler = onKey;
+            doc.addEventListener("keydown", reviewKeyHandler);
+          }
+          function onKey(event) {
+            if (!container.contains(overlay)) return;
+            if (event.key === "Escape") {
+              if (confirmLeave(t(lang, "exitConfirm"))) close();
+              return;
+            }
+            if (event.key === " " || event.key === "Enter") {
+              if (!session.revealed) { event.preventDefault(); revealAnswer(); }
+              else if (session.rating && event.key === "Enter") { event.preventDefault(); session.index += 1; draw(); }
+              return;
+            }
+            if (session.revealed && /^[1-4]$/.test(event.key)) {
+              event.preventDefault();
+              rate(Number(event.key));
+            }
+          }
+        }
+
+        draw();
+      }
+
+      function close() {
+        if (doc.removeEventListener && reviewKeyHandler) doc.removeEventListener("keydown", reviewKeyHandler);
+        reviewKeyHandler = null;
+        closeReview = null;
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        state.review = null;
+      }
+      closeReview = close;
+
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay && confirmLeave(t(lang, "exitConfirm"))) close();
+      });
+
+      setup();
+    }
+
+    // --- PDF (§8.8) ------------------------------------------------------
+    function exportPdf() {
+      if (typeof opts.onExportPdf !== "function") return;
+      var html = buildPdfHtml(state.summary, { lang: lang, note: state.note });
+      var lesson = state.note.lesson || {};
+      var name = t(lang, "pdfTitle") + "-" + String(lesson.title || "note").replace(/[\\/:*?"<>|]/g, "_") + ".pdf";
+      opts.onExportPdf(html, name);
+    }
+
+    render();
+
+    var deepLink = conceptFromHash();
+    if (deepLink) scrollToConcept(deepLink);
+
+    return function cleanup() {
+      if (closeReview) closeReview();
+      clear(container);
+    };
+  }
+
+  // ------------------------------------------------------------------ pdf html
+
+  function pdfBlock(title, body) {
+    return '<div class="pd-subhead">' + escapeHtml(title) + '</div>' + body;
+  }
+
+  function pdfMarkdown(text) {
+    // The PDF is a print artefact: escape first, then re-introduce a few tags.
+    return escapeHtml(text)
+      .replace(/```([a-zA-Z0-9+#-]*)\n?([\s\S]*?)```/g, function (_all, _lang, code) {
+        return '<pre class="pd-code">' + code + '</pre>';
+      })
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\n{2,}/g, "</p><p>")
+      .replace(/\n/g, "<br>");
+  }
+
+  function buildPdfHtml(summary, options) {
+    var opts = options || {};
+    var lang = pickLang(opts.lang);
+    var note = (opts && opts.note) || noteOf(summary);
+    if (!note) return "";
+    var lesson = note.lesson || {};
+    var concepts = orderedConcepts(note);
+
+    var html = [];
+    html.push('<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(lesson.title || t(lang, "pdfTitle")) + '</title>');
+    html.push('<style>@page{size:A4;margin:16mm 14mm 18mm;}' +
+      'body{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;color:#1a1a2e;line-height:1.7;font-size:10.5pt;margin:0;}' +
+      '.pd-section--concepts,.pd-section--review,.pd-section--answers{break-before: page;}' +
+      '.pd-concept{break-inside:auto;margin-bottom:18px;}' +
+      '.pd-concept__header,.pd-code,.pd-compare,.pd-check,.pd-source-list{break-inside:avoid;}' +
+      '.pd-section__title,.pd-concept__title,.pd-subhead{break-after:avoid;}' +
+      '.pd-prose p{orphans:3;widows:3;}' +
+      '.pd-title{font-size:20pt;margin:0 0 6px;}.pd-oneline{font-size:12pt;font-weight:600;margin:0 0 14px;}' +
+      '.pd-meta{font-size:9pt;color:#6b7280;margin-bottom:18px;}' +
+      '.pd-partial{background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:10pt;}' +
+      '.pd-section__title{font-size:14pt;margin:0 0 10px;}.pd-subhead{font-size:10.5pt;font-weight:700;margin:12px 0 4px;color:#374151;}' +
+      '.pd-code{background:#f6f7f9;border:1px solid #e5e7eb;border-radius:6px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:9pt;white-space:pre-wrap;word-break:break-word;}' +
+      '.pd-compare{width:100%;border-collapse:collapse;margin:6px 0;}.pd-compare td{width:50%;border:1px solid #e5e7eb;padding:6px 8px;vertical-align:top;font-size:9.5pt;}' +
+      '.pd-quote{border-left:3px solid #d1d5db;margin:4px 0;padding:2px 0 2px 10px;color:#4b5563;font-size:9.5pt;}' +
+      '.pd-source-list{list-style:decimal;padding-left:1.5em;margin:4px 0;}.pd-source-list li{font-size:9pt;color:#4b5563;margin-bottom:5px;}' +
+      '.pd-gap{color:#b45309;font-size:9.5pt;margin-top:6px;}' +
+      '.pd-review-item{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;margin-bottom:8px;break-inside:avoid;}' +
+      '.pd-review-q{font-weight:600;}.pd-review-a{color:#374151;margin-top:4px;}' +
+      '</style></head><body>');
+
+    // cover
+    html.push('<div class="pd-section pd-section--cover">');
+    html.push('<h1 class="pd-title">' + escapeHtml(lesson.title || t(lang, "pdfTitle")) + '</h1>');
+    html.push('<p class="pd-oneline">' + pdfMarkdown(lesson.oneLine || "") + '</p>');
+    html.push('<div class="pd-meta">' + escapeHtml(String((note.textbook && note.textbook.title) || "")) +
+      (note.provenance && note.provenance.generatedAt ? " · " + escapeHtml(String(note.provenance.generatedAt).slice(0, 10)) : "") + '</div>');
+    html.push('</div>');
+
+    // concepts — a flat numbered paper sequence (v4.3: nothing else).
+    html.push('<div class="pd-section pd-section--concepts">');
+    html.push('<div class="pd-section__title">' + escapeHtml(t(lang, "coreConcepts")) + '</div>');
+    concepts.forEach(function (dossier, index) {
+      html.push('<div class="pd-concept" id="pd-concept-' + escapeHtml(dossier.conceptId) + '">');
+      html.push('<div class="pd-concept__header"><div class="pd-concept__title">'
+        + (index + 1) + ". " + escapeHtml(conceptTitle(dossier, index)) + '</div>');
+      html.push('<div class="pd-oneline">' + pdfMarkdown(dossier.oneLine || "") + '</div></div>');
+      if (dossier.why) html.push(pdfBlock(t(lang, "slotWhy"), '<div class="pd-prose"><p>' + pdfMarkdown(dossier.why) + '</p></div>'));
+      if (dossier.mechanism && Array.isArray(dossier.mechanism.steps)) {
+        html.push(pdfBlock(t(lang, "slotMechanism"), "<ol>" + dossier.mechanism.steps.map(function (step) {
+          return "<li>" + pdfMarkdown((step && step.text) || "") + "</li>";
+        }).join("") + "</ol>"));
+      }
+      if (dossier.workedExample) {
+        var example = "";
+        if (dossier.workedExample.code) example += '<pre class="pd-code">' + escapeHtml(dossier.workedExample.code) + "</pre>";
+        if (dossier.workedExample.output) example += '<pre class="pd-code">' + escapeHtml(dossier.workedExample.output) + "</pre>";
+        if (dossier.workedExample.explanation) example += '<div class="pd-prose"><p>' + pdfMarkdown(dossier.workedExample.explanation) + "</p></div>";
+        html.push(pdfBlock(t(lang, "slotExample"), example));
+      }
+      if (Array.isArray(dossier.contrast) && dossier.contrast.length) {
+        html.push(pdfBlock(t(lang, "slotConfuse"), '<table class="pd-compare"><tbody>' + dossier.contrast.slice(0, 3).map(function (pair) {
+          return "<tr><td>" + pdfMarkdown((pair && (pair.withConcept || pair.concept || pair.left || pair.name)) || "") + "</td><td>" + pdfMarkdown((pair && (pair.boundary || pair.right || pair.detail)) || "") + "</td></tr>";
+        }).join("") + "</tbody></table>"));
+      }
+      if (dossier.misconception) {
+        html.push(pdfBlock(t(lang, "slotStuck"), '<div class="pd-quote"><p>' + pdfMarkdown(dossier.misconception.learnerBelief || "") + '</p></div><div class="pd-prose"><p>' + pdfMarkdown(dossier.misconception.correction || "") + "</p></div>"));
+      }
+      if (Array.isArray(dossier.learnerVoice) && dossier.learnerVoice.length) {
+        html.push(pdfBlock(t(lang, "learnerVoice"), dossier.learnerVoice.map(function (item) {
+          return '<div class="pd-quote"><p>' + pdfMarkdown((item && item.quote) || "") + "</p></div>";
+        }).join("")));
+      }
+      if (dossier.textbookAnchor) {
+        html.push(pdfBlock(t(lang, "textbook"), '<div class="pd-quote">' + escapeHtml(dossier.textbookAnchor.original || "") + "</div><div class=\"pd-prose\"><p>" + pdfMarkdown(dossier.textbookAnchor.translation || "") + "</p></div>"));
+      }
+      if (Array.isArray(dossier.checks) && dossier.checks.length) {
+        html.push(pdfBlock(t(lang, "checks"), dossier.checks.map(function (check) {
+          return '<div class="pd-check"><div class="pd-review-q">' + pdfMarkdown((check && check.prompt) || "") + '</div><div class="pd-review-a">' + pdfMarkdown((check && check.answer) || "") + "</div></div>";
+        }).join("")));
+      }
+      if (Array.isArray(dossier.sources) && dossier.sources.length) {
+        html.push(pdfBlock(t(lang, "sources"), '<ol class="pd-source-list">' + dossier.sources.map(function (source) {
+          return "<li><p>" + pdfMarkdown((source && source.quote) || "") + "</p></li>";
+        }).join("") + "</ol>"));
+      }
+      var gaps = gapsOfDossier(dossier);
+      if (gaps.length) {
+        html.push('<div class="pd-gap">' + escapeHtml(t(lang, "sectionGap")) + "</div>");
+      }
+      html.push("</div>");
+    });
+    html.push("</div>");
+
+    // review questions and answers on separate pages
+    var items = (note.review && Array.isArray(note.review.items)) ? note.review.items : [];
+    if (items.length) {
+      html.push('<div class="pd-section pd-section--review"><div class="pd-section__title">' + escapeHtml(t(lang, "pdfQuestions")) + "</div>");
+      items.forEach(function (item, index) {
+        html.push('<div class="pd-review-item"><div class="pd-review-q">' + (index + 1) + ". " + pdfMarkdown(String((item && item.prompt) || "")) + "</div></div>");
+      });
+      html.push("</div>");
+      html.push('<div class="pd-section pd-section--answers"><div class="pd-section__title">' + escapeHtml(t(lang, "pdfAnswers")) + "</div>");
+      items.forEach(function (item, index) {
+        html.push('<div class="pd-review-item"><div class="pd-review-q">' + (index + 1) + ". " + pdfMarkdown(String((item && item.prompt) || "")) + '</div><div class="pd-review-a">' + pdfMarkdown((item && item.answer) || "") + "</div></div>");
+      });
+      html.push("</div>");
+    }
+
+    html.push("</body></html>");
+    return html.join("");
+  }
+
+  return {
+    version: UI_VERSION,
+    mount: mount,
+    buildPdfHtml: buildPdfHtml,
+    escapeHtml: escapeHtml,
+    copy: COPY,
+    t: t,
+    // exposed for the smoke test: the pure block helpers.
+    hubOf: hubOf,
+    orderedConcepts: orderedConcepts,
+    keyPointsOf: keyPointsOf,
+    trajectoryOf: trajectoryOf,
+    insightsOf: insightsOf
+  };
+});
+
+  </script>
+  <script>
+    const styleEl = document.getElementById("variant-style");
+    function setVariant(key) {
+      styleEl.textContent = VARIANTS[key] || VARIANTS.v1;
+      document.querySelectorAll("#variant-switcher .preview-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.variant === key);
+      });
+    }
+    function setTheme(theme) {
+      const root = document.documentElement;
+      root.setAttribute("data-theme", theme);
+      if (theme === "paper") root.classList.remove("dark");
+      else root.classList.add("dark");
+      document.querySelectorAll("#theme-switcher .preview-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.theme === theme);
+      });
+    }
+    document.querySelectorAll("#variant-switcher .preview-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setVariant(btn.dataset.variant));
+    });
+    document.querySelectorAll("#theme-switcher .preview-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setTheme(btn.dataset.theme));
+    });
+    setVariant("v2");
+
+    const sampleSummary = {
+      conversationId: "preview-conv",
+      schemaVersion: 4,
+      note: {
+        schemaVersion: 4,
+        conversationId: "preview-conv",
+        textbook: { id: "CS101", title: "Python 程序设计与数据结构" },
+        lesson: {
+          title: "函数参数、元组不可变性与字典键值设计",
+          oneLine: "这一节从不可变序列出发，厘清为什么元组能作为字典键，而列表会在哈希查找中破坏一致性。"
+        },
+        concepts: [
+          {
+            conceptId: "c1",
+            title: "元组的基本性质与哈希稳定性",
+            oneLine: "元组是不可原地修改的序列，只有当其所有成员也不可变时，才能计算稳定的哈希值。",
+            why: "在字典和集合的底层实现中，键的位置由 `hash(key)` 决定。如果一个对象在放入字典后内容还能原地改变，哈希表就再也找不到它。",
+            mechanism: {
+              steps: [
+                { text: "创建元组 `t = (1, 2)` 时，Python 分配固定长度的引用槽位。" },
+                { text: "调用 `hash(t)` 时，递归对每个元素求哈希并组合成最终哈希值。" },
+                { text: "若元组内部包含列表，如 `(1, [2, 3])`，求哈希时立即抛出 `TypeError: unhashable type: 'list'`。" }
+              ]
+            },
+            workedExample: {
+              code: "point = (3, 4)\nlocations = {point: 'origin-offset'}\nprint(locations[(3, 4)])",
+              output: "origin-offset",
+              explanation: "虽然查询时新建了一个内容相同的 `(3, 4)`，但两者哈希值与相等性一致，因此能准确命中。"
+            },
+            contrast: [
+              { concept: "元组 tuple", boundary: "长度与引用不可变；成员全不可变时可哈希，适合做字典键或复合坐标。" },
+              { concept: "列表 list", boundary: "支持 `append` 与原地赋值；不可哈希，适合动态收集同构元素。" }
+            ],
+            misconception: {
+              learnerBelief: "只要外层是圆括号的元组，就一定能当字典的键。",
+              correction: "圆括号只是表层容器；只要嵌套了列表或字典等可变对象，整个元组就会失去可哈希性。"
+            },
+            learnerVoice: [
+              { quote: "哦，所以我不是不能在元组里放列表，而是放了之后它就不能当字典键了！" }
+            ],
+            textbookAnchor: {
+              page: 73,
+              original: "An object is hashable if it has a hash value which never changes during its lifetime.",
+              translation: "如果一个对象在其生命周期内拥有永不改变的哈希值，它就是可哈希的。"
+            },
+            checks: [
+              {
+                prompt: "表达式 `{(1, (2, 3)): 'ok'}` 能否成功执行？为什么？",
+                answer: "可以。外层元组与内层元组 `(2, 3)` 以及整数都是不可变对象，因此整个键可哈希。",
+                rubric: "需同时说明内层成员也不可变。"
+              },
+              {
+                prompt: "如果把 `t = ([1], 2)` 中的 `t[0].append(9)`，会发生什么？",
+                answer: "可以执行，不会报错。因为修改的是列表内部状态，而不是元组槽位本身的引用指向。",
+                rubric: "区分容器引用不可变与内部对象可变。"
+              }
+            ],
+            sources: [
+              { quote: "如果键放进字典之后还能改内容，哈希表下次按新值算下标不就找丢了吗？" }
+            ],
+            gaps: []
+          },
+          {
+            conceptId: "c2",
+            title: "字典的构造与默认查找模式",
+            oneLine: "字典通过键值对实现常数时间映射，常用 `get` 或 `setdefault` 避免键缺失异常。",
+            why: "在统计词频或分组聚合时，直接用 `d[k]` 读取尚未出现的键会触发 `KeyError`。",
+            workedExample: {
+              code: "counts = {}\nfor word in ['a', 'b', 'a']:\n    counts[word] = counts.get(word, 0) + 1",
+              output: "{'a': 2, 'b': 1}",
+              explanation: "`dict.get(key, 0)` 在键不存在时安全返回默认值 `0`，让计数逻辑保持单行清晰。"
+            },
+            checks: [
+              {
+                prompt: "`d.get(k, [])` 和 `d.setdefault(k, [])` 有什么区别？",
+                answer: "`get` 只返回默认值，不会把键值对写入字典；`setdefault` 在键缺失时会顺便把默认值写回字典。",
+                rubric: "指出是否产生写入副作用。"
+              }
+            ],
+            gaps: ["mechanism：课堂上未展开哈希冲突处理细节"]
+          }
+        ],
+        review: {
+          items: [
+            {
+              itemId: "r1",
+              conceptId: "c1",
+              type: "概念辨析",
+              prompt: "为什么包含列表的元组不能作为字典的键？",
+              answer: "因为列表是可变的、不可哈希的，导致整个元组无法保证生命周期内哈希值恒定。",
+              rubric: "提到可哈希性与哈希值不变。"
+            },
+            {
+              itemId: "r2",
+              conceptId: "c2",
+              type: "实践应用",
+              prompt: "在分组聚合时，`setdefault` 相比 `get` 有什么优势？",
+              answer: "当键首次出现时会自动将空列表插入字典并返回该列表引用，可直接 `.append()`。",
+              rubric: "说明自动初始化并写入。"
+            }
+          ]
+        }
+      }
+    };
+
+    window.__SOCRATOPIA_NOTE_V4__.mount(document.getElementById("note-host"), {
+      summary: sampleSummary,
+      lang: "chinese",
+      retryConcept: function () {
+        return new Promise(function (_, reject) {
+          setTimeout(function () { reject(new Error("预览模式未连接后端")); }, 350);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

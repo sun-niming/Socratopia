@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KUaa「又无法推进」三连诊断：推导漏检、话术外泄、换窗无门（2026-12-01）</title>
+<meta name="description" content="加固上线后 KUaa 三次卡住的完整根因：推导标记正则漏检裸写法页码、拒签反馈没有封口令被模型讲给学员、page_only 教材无法声明窗口完成导致换窗无门（C3 阶段二已开启）。含修复与验证记录。">
+<style>
+:root{
+  --r-bg:#faf7f0; --r-card:#fffdf8; --r-ink:#1c1a15; --r-ink-2:#4b463a; --r-muted:#6d6557;
+  --r-line:#e5decd; --r-line-2:#cdc3ad; --r-accent:#6b4423; --r-accent-2:#8a5a34;
+  --r-tint:#f2e9d8; --r-good:#2f6b47; --r-bad:#a33a2b; --r-warn:#9a6a00;
+  --r-mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  --r-sans:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--r-bg);color:var(--r-ink);font-family:var(--r-sans);font-size:15.5px;line-height:1.8;letter-spacing:.004em;-webkit-font-smoothing:antialiased}
+a{color:var(--r-accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--r-accent) 35%,transparent)}
+a:hover{color:var(--r-accent-2);border-bottom-color:currentColor}
+h1,h2,h3,h4{margin:0;font-weight:660;letter-spacing:-.012em;line-height:1.25}
+p{margin:0}
+code{font-family:var(--r-mono);font-size:.88em;background:var(--r-tint);border:1px solid var(--r-line);border-radius:4px;padding:.06em .34em;white-space:nowrap}
+.wrap{width:min(1080px,100% - 56px);margin-inline:auto}
+@media (max-width:640px){.wrap{width:calc(100% - 32px)}}
+.topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--r-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--r-line)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:660;white-space:nowrap}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--r-good);box-shadow:0 0 0 4px color-mix(in srgb,var(--r-good) 14%,transparent)}
+.brand small{font-weight:500;color:var(--r-muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:6px 10px;border:none;border-radius:8px;color:var(--r-ink-2);font-size:13px}
+.nav a:hover{background:var(--r-tint);color:var(--r-accent)}
+header.hero{padding:56px 0 34px;border-bottom:1px solid var(--r-line)}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--r-good);font-weight:660;margin-bottom:14px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--r-good)}
+h1{font-size:clamp(26px,4.2vw,38px);max-width:22em}
+.hero .sub{margin-top:14px;color:var(--r-ink-2);max-width:56em;font-size:16px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;color:var(--r-muted);font-size:13px}
+.meta-row b{color:var(--r-ink-2);font-weight:600}
+main{padding:38px 0 70px}
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-num{font-family:var(--r-mono);font-size:12px;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 7px;white-space:nowrap}
+h2{font-size:22px}
+h3{font-size:16.5px;margin:26px 0 8px}
+.lede{font-size:16.5px;color:var(--r-ink);max-width:52em}
+section p + p{margin-top:.7em}
+.card{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.card.bad{border-left:4px solid var(--r-bad)}
+.card.good{border-left:4px solid var(--r-good)}
+.card.warn{border-left:4px solid var(--r-warn)}
+.card h4{font-size:14.5px;margin-bottom:8px}
+.table-wrap{overflow-x:auto;border:1px solid var(--r-line);border-radius:12px;background:var(--r-card);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--r-line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;color:var(--r-muted);font-weight:660;background:color-mix(in srgb,var(--r-tint) 55%,var(--r-card));white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono,.mono{font-family:var(--r-mono);font-size:12.5px;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--r-bad) 7%,var(--r-card))}
+tr.done td{background:color-mix(in srgb,var(--r-good) 6%,var(--r-card))}
+.tag{display:inline-block;font-size:11px;font-weight:660;letter-spacing:.05em;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.tag.bad{background:color-mix(in srgb,var(--r-bad) 12%,var(--r-card));color:var(--r-bad);border:1px solid color-mix(in srgb,var(--r-bad) 30%,transparent)}
+.tag.good{background:color-mix(in srgb,var(--r-good) 12%,var(--r-card));color:var(--r-good);border:1px solid color-mix(in srgb,var(--r-good) 30%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--r-warn) 12%,var(--r-card));color:var(--r-warn);border:1px solid color-mix(in srgb,var(--r-warn) 30%,transparent)}
+.quote{border-left:3px solid var(--r-line-2);padding:6px 14px;color:var(--r-ink-2);margin:12px 0;font-size:14px;background:color-mix(in srgb,var(--r-tint) 45%,transparent);border-radius:0 8px 8px 0}
+pre.code{background:#241f18;color:#f2e9d8;border-radius:12px;padding:14px 18px;font-family:var(--r-mono);font-size:12.5px;line-height:1.65;overflow-x:auto;margin:12px 0}
+pre.code .cm{color:#a89984}
+.term{border-bottom:1px dashed var(--r-accent);cursor:help;color:inherit}
+.term-pop{position:fixed;z-index:100;max-width:340px;background:#241f18;color:#f2e9d8;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(28,26,21,.28);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.term-pop[data-open="1"]{opacity:1;transform:none}
+.tp-title{font-weight:700;margin-bottom:6px;color:#ffd9a0}
+.tp-row{display:grid;grid-template-columns:34px 1fr;gap:8px;margin-top:4px}
+.tp-k{color:#a89984;font-weight:600}
+footer{border-top:1px solid var(--r-line);padding:26px 0 46px;color:var(--r-muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Socratopia · 推进链路 <small>INCIDENT FOLLOW-UP</small></div>
+  <nav class="nav">
+    <a href="#scene">现场</a><a href="#cause-a">根因 A</a><a href="#cause-b">根因 B</a><a href="#fix">修复</a><a href="#verify">验证</a><a href="#stage2">后续·换窗</a><a href="#glossary">术语表</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">2026-12-01 · KUaa 课堂「又无法推进」</div>
+  <h1>推导标记页码漏检与拒签话术外泄</h1>
+  <p class="sub">11-30 加固（<a href="2026-11-30-推进链路加固方案.html">推进链路加固方案</a>）全部上线后，KUaa 课堂再次卡住，同日先后暴露三个根因：<b>① 推导正则只认「第 N 页」，导师实际写的是裸写法「教材 44 页」</b>（上午，教学推进到 44 而账停在 36）；<b>② 拒签反馈没有封口令，模型把内部机制讲给了学员</b>（上午）；<b>③ 窗口教完后 page_only 教材没有任何合法通道声明「讲完」，下一扇窗过不来</b>（11:36，C3 阶段二闸门已依观测数据开启）。三处均已修复并验证。</p>
+  <div class="meta-row">
+    <span>涉事 <b>world=KU · textbook=KUaa · 会话 zp7SIMpfbnAgontMXc9LW（page_only 模式）</b></span>
+    <span>进展 <b>修复①后账本 44→74 逐轮入账；修复③后窗口教完即可自动换窗</b></span>
+    <span>验证 <b>kb-progress / SSE / auto-advance×2 / l2-window 五个冒烟全 PASS</b></span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="scene">
+  <div class="sec-head"><span class="sec-num">§1</span><h2>现场：教学在推进，账没记上</h2></div>
+
+  <p class="lede">学员问「为什么又无法推进了？」，导师回答：「是上一轮那条<span class="term" data-term="kbProgress 标记" tabindex="0">进度记录</span>格式没对上，被系统退回了，跟内容无关，我重写就好。」这句话同时暴露了本次的两个问题：进度确实又被拒了，而且模型把拒签这件事说给了学员听。</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>信号</th><th>读数</th><th>解读</th></tr>
+    <tr><td>看门狗（R1-3）</td><td class="mono">02:34 触发一次</td><td>加固代码确认在运行</td></tr>
+    <tr><td><span class="term" data-term="lastTaughtPage" tabindex="0">lastTaughtPage</span></td><td class="mono">36 → 卡住不动</td><td>11-30 起绝大多数轮次 commit 失败</td></tr>
+    <tr><td>commitReason 分布</td><td class="mono">ok×2 / missing_marker×其余全部</td><td>仅 02:45 与 02:52 两轮模型自己写了标记</td></tr>
+    <tr><td>derivedMarker</td><td class="mono">恒 false</td><td class="hl"><span class="term" data-term="推导标记" tabindex="0">推导轨</span>一次都没接住——异常点</td></tr>
+    <tr><td>导师页码引用</td><td class="mono">「41 页」「教材 44 页」「到 44 页」「回到 44 页」</td><td class="hl">全是裸写法，不带「第」字</td></tr>
+  </table></div>
+
+  <p>KUaa 是 <span class="term" data-term="page_only 模式" tabindex="0">page_only 模式</span>（无概念队列），所以概念游标侧的互斥不可能发生——R0-1 输出轨正确地不触发，drift 恒 0，本次卡顿与 11-30 事故的概念链死锁无关。唯一剩下的解释：R0-2 推导轨本身没识别出导师引用的页码。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="cause-a">
+  <div class="sec-head"><span class="sec-num">§2</span><h2>根因 A：推导正则漏检裸写法页码</h2></div>
+
+  <div class="card bad">
+    <h4>旧正则：<code>/第\s*(\d+)\s*页|p\.\s*(\d+)/gi</code></h4>
+    <p>设计时假设导师会写「第 44 页」或「p. 44」。实际上 MiniMax 在中文教学语境里的自然写法是裸写法——「41 页」「教材 44 页」「到 44 页」。旧正则对全部漏匹配 ⇒ <code>deriveMarkerFromReply</code> 返回 null ⇒ 退回 <span class="term" data-term="missing_marker" tabindex="0">missing_marker</span>，整轮的账照样作废。教学从 36 一路推进到 44，账一页都没记上。</p>
+  </div>
+
+  <p>这是加固方案自己的盲区：R0-2 的三重保险（<span class="term" data-term="窗口界内过滤" tabindex="0">窗口界内过滤</span>、<span class="term" data-term="回讲不推导" tabindex="0">回讲不推导</span>、绝不记概念）全都生效，唯独最前面的<b>识别</b>一步假定了一个模型并不遵守的格式。教训与 kbProgress 标记本身同源——提示词式格式约定统计上不可靠，连「兜底轨」也不能再依赖格式假设。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="cause-b">
+  <div class="sec-head"><span class="sec-num">§3</span><h2>根因 B：拒签反馈没有封口令，外泄给学员</h2></div>
+
+  <div class="card warn">
+    <h4><code>rejectionDirectiveLine</code> 只说了「重写它」，没说「别讲出去」</h4>
+    <p>拒签反馈的本意是让模型下一轮把进度行写对（2026-11-25 设计：给模型修正自己标记的权力）。但话术里没有禁止向学员提及，于是模型把「进度行被拒、格式没对上、被系统退回」原样讲给了学员——内部记账机制外泄，还把「无法推进」的印象亲手递给了学员。</p>
+  </div>
+
+  <p>中英文两个分支同病。修复不需要改机制，只需要补一句封口令：被拒的信息是给模型的运维信号，不是课堂内容。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="fix">
+  <div class="sec-head"><span class="sec-num">§4</span><h2>修复（2026-12-01 已落地）</h2></div>
+
+  <div class="card good">
+    <h4>A · 推导正则放宽（<code>kb-progress.js</code> · <code>deriveMarkerFromReply</code>）</h4>
+    <p>正则改为 <code>/(\d+)\s*页|p\.\s*(\d+)/gi</code>。裸写法天然涵盖「第 44 页」（其中包含「44 页」），一个分支全收。三重保险原样不动：</p>
+  </div>
+  <ul style="margin:0 0 14px;padding-left:22px;font-size:14.5px">
+    <li><b>窗口界内过滤</b>：「教材 53 页」超出 15-44 会被丢弃，推导结果绝不会越窗；</li>
+    <li><b>回讲不推导</b>：被引最大页 &lt; 已验证 lastTaughtPage 时返回 null，页码游标绝不回走；</li>
+    <li><b>绝不记概念</b>：推导 marker 的 newlyCompletedConceptIds 恒为空数组。</li>
+  </ul>
+
+  <div class="card good">
+    <h4>B · 拒签话术加封口令（<code>rejectionDirectiveLine</code> 两个分支）</h4>
+    <p>中文分支追加：「不要把进度行被拒、格式问题或任何内部机制告诉学习者，不要为此道歉或解释，直接照常教学。」英文分支追加：<span style="font-family:var(--r-mono);font-size:.92em">"Never mention this refusal, the marker, or any internal mechanism to the learner; do not apologise for it — just keep teaching."</span></p>
+  </div>
+
+  <div class="card">
+    <h4>冒烟测试（<code>kb-progress-smoke-test.js</code>）</h4>
+    <p>R0-2 段新增裸写法用例（<code>"到 13 页，教材 12 页也讲完了"</code> 窗口 10-14 ⇒ 13；混写取最大；裸写法越窗仍不推导），既有「第 N 页」用例不受影响；拒签反馈段新增两条断言：中英文指令都必须带封口令。</p>
+  </div>
+
+  <p>同步文档：<code>AGENTS.md</code> 与 <code>CLAUDE.md</code> 的「Advance-chain hardening」段已补上裸写法与封口令两条描述。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="verify">
+  <div class="sec-head"><span class="sec-num">§5</span><h2>验证</h2></div>
+
+  <div class="table-wrap"><table>
+    <tr><th>检查</th><th>结果</th></tr>
+    <tr class="done"><td class="mono">node --check kb-progress.js / kb-progress-smoke-test.js</td><td>通过</td></tr>
+    <tr class="done"><td class="mono">node kb-progress-smoke-test.js</td><td><b>PASS</b>（含新增裸写法与封口令用例）</td></tr>
+    <tr class="done"><td class="mono">node kb-progress-sse-smoke-test.js</td><td><b>PASS</b></td></tr>
+    <tr class="done"><td>真实课堂文本回放</td><td>涉事会话最近 8 条导师回复，新正则推出 <b>43/44</b>（6 条有界内引用），旧正则恒 null——正是本次漏检现场</td></tr>
+  </table></div>
+
+  <div class="card warn">
+    <h4>遗留观察</h4>
+    <p>8 条回复中 2 条仍推不出页码（回复里确实没有任何界内页码引用）——这是推导轨的设计边界，不是缺陷；这两轮依旧走 missing_marker 拒签，但有了封口令，模型不会再把它讲给学员。重启应用后观察一轮：预期 <span class="term" data-term="cursor-drift 看门狗" tabindex="0">cursor-drift 日志</span>里 derivedMarker 开始为 true、lastTaughtPage 恢复随教学前进。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="stage2">
+  <div class="sec-head"><span class="sec-num">§6</span><h2>后续（同日 11:36）：窗口教完了，下一扇窗为什么不来</h2></div>
+
+  <p class="lede">正则修复重启后，账本恢复正常：44 → 55 → 57 → 67 → 72 → 74 逐轮校验通过（含两次推导标记），窗口从 15-44 换到了 45-74。随后导师说「45 到 74 页的内容已经讲完了……页面过来，我就接着讲」——<b>教学到了窗口末尾，下一扇窗却过不来</b>。这是第三个问题，与上午两处无关。</p>
+
+  <h3>换窗的三条通道，当时全部不通</h3>
+  <div class="table-wrap"><table>
+    <tr><th>通道</th><th>条件</th><th>当时状态</th></tr>
+    <tr><td>学员显式翻页</td><td>把 PDF 翻到 75 页</td><td>学员停留在 56 页，未翻</td></tr>
+    <tr class="hl"><td>导师提交 windowComplete</td><td>page_only 教材需 C3 阶段二放行</td><td><b>阶段二默认关闭</b> ⇒ windowComplete 永远提交不了 ⇒ pendingAdvance 验证永不通过</td></tr>
+    <tr><td>兜底阈值（BUG-0018）</td><td>距上次换窗满 12 轮 且 教学已到窗尾</td><td>教学已到窗尾（74/74），但轮次还不够，要再聊几轮才触发</td></tr>
+  </table></div>
+
+  <div class="card bad">
+    <h4>根因 C：C3 阶段二闸门把「窗口讲完」的合法声明拦死了</h4>
+    <p>page_only 教材没有概念队列，页码是「这扇窗讲完了」的唯一载体。阶段一（已上线）只让模型报页码；阶段二（<code>PAGE_LEVEL_WINDOW_COMPLETE_ENABLED</code>）才允许「报到窗口末页 ⇒ 提交 windowComplete ⇒ 下一轮 pendingAdvance 验证通过 ⇒ 换窗」。它按计划保持关闭、先收集观测数据——而本次会话已经提供了充分依据：页码账本 44→74 逐轮校验通过、单调不回退、推导标记与回复引用一致。</p>
+  </div>
+
+  <div class="card good">
+    <h4>修复：开启阶段二（2026-12-01 已落地）</h4>
+    <p><code>kb-progress.js</code> 的 <code>PAGE_LEVEL_WINDOW_COMPLETE_ENABLED</code> 翻为 <code>true</code>。防线原样保留，每一项都有冒烟断言：</p>
+    <ul style="margin:6px 0 0;padding-left:22px;font-size:14.5px">
+      <li><b>BUG-0017</b>：只钳位「窗口末页+1」且必须显式声明 windowComplete，末页+2 起依旧拒签；</li>
+      <li><b>界内 / 不回退校验</b>：报页必须落在已载窗口内且不许低于已验证进度；</li>
+      <li><b>auto-advance 相邻性</b>：自动换窗必须紧邻旧窗（2026-11-15 跳页事故的防线）；</li>
+      <li><b>BUG-0018</b>：12 轮兜底阈值仍要求「教学先到窗尾」，不许凭轮次空转跳页。</li>
+    </ul>
+  </div>
+
+  <div class="table-wrap"><table>
+    <tr><th>检查</th><th>结果</th></tr>
+    <tr class="done"><td class="mono">kb-progress-smoke-test.js</td><td><b>PASS</b>（阶段二断言本来就显式传参，不受默认值翻转影响）</td></tr>
+    <tr class="done"><td class="mono">auto-advance-teaching-state-machine-smoke-test.js</td><td><b>PASS（19 场景）</b>——page-only 段更新为钉住新行为：教到末页 ⇒ windowComplete=true ⇒ pendingAdvance 就位 ⇒ 下一轮换到相邻新窗</td></tr>
+    <tr class="done"><td class="mono">kb-progress-sse / auto-advance / l2-window</td><td><b>PASS</b></td></tr>
+  </table></div>
+
+  <div class="card warn">
+    <h4>对当前这节课的即时说明</h4>
+    <p>阶段二对<b>之后</b>的轮次生效。当前这扇窗（45-74）已经教完：把 PDF 翻到 75 页可立即换窗；或者继续跟导师聊（它在拿 52 页做小检查），几轮后兜底阈值也会自动换窗。</p>
+  </div>
+
+  <h3>换窗预检：「下一轮推进会不会又出新问题」（11:48 逐环验证）</h3>
+  <div class="table-wrap"><table>
+    <tr><th>环节</th><th>验证方式</th><th>结论</th></tr>
+    <tr class="done"><td>① 导师报末页 ⇒ windowComplete 提交</td><td>validatePageMarker：74 ≥ 末页 74 且阶段二放行（<b>不需要</b>模型显式声明）</td><td>成立；冒烟断言钉住</td></tr>
+    <tr class="done"><td>② 本轮 completeTurn ⇒ pendingAdvance 武装</td><td>生产路由置 requiresTeachingProgress = 非 markdown  lane（chat/route.js:926），课堂链路恒 true</td><td>成立；与冒烟测试显式传参一致</td></tr>
+    <tr class="done"><td>③ 下一轮 beginTurn ⇒ 验证并换窗</td><td>pendingAdvanceVerified 五项核对（会话/轮次/序号/readingVersion/完成态）全部同源</td><td>成立</td></tr>
+    <tr class="done"><td>④ 新窗起点</td><td>nextAutomaticStartPage：taught 74 + 1 = 75，在 [45, 75] 区间内</td><td>75，与旧窗紧邻，相邻性检查（不许跳页）通过</td></tr>
+    <tr class="done"><td>⑤ 端到端</td><td>auto-advance-teaching-state-machine 冒烟：page-only 教材教到末页 ⇒ 下一轮换到相邻新窗（19 场景 PASS）</td><td>正是本次场景</td></tr>
+    <tr><td>⑥ 加载失败兜底</td><td>瞬时加载错误保留 pendingAdvance 重试；学员翻页与 12 轮阈值两条后路仍在</td><td>双保险，不换窗的最坏结果消失</td></tr>
+  </table></div>
+
+  <div class="card warn">
+    <h4>唯一前提：重启应用</h4>
+    <p><code>lib/</code> 的改动在服务器启动时加载，<b>正在运行的进程仍是旧代码</b>。不重启也能自愈（12 轮兜底阈值，教学已到窗尾必然触发），但重启后 1-2 轮内即换窗。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+  <div class="sec-head"><span class="sec-num">§7</span><h2>术语表</h2></div>
+  <p style="color:var(--r-muted);font-size:13.5px">正文中的虚线下划线术语可悬停查看；此处为全表。</p>
+  <div class="table-wrap"><table id="glossary-table">
+    <tr><th>术语</th><th>背景</th><th>可做</th><th>作用</th></tr>
+  </table></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  Socratopia · 推进链路诊断 · 2026-12-01 · 代码：<code>resources/server/lib/progress/kb-progress.js</code> · 测试：<code>kb-progress-smoke-test.js</code> / <code>kb-progress-sse-smoke-test.js</code>
+</div></footer>
+
+<script>
+(function(){
+  var GLOSSARY = {
+    '推导标记': ['R0-2（2026-11-30 落地）：模型忘写 kbProgress 标记时，服务器从回复引用的页码推导一份只记页的保守 marker，照常过 validate 全部校验。', '开关 SOCRATOPIA_DERIVED_MARKER=0 关闭；提交结果带 derivedMarker:true 供遥测区分。', '本次事故的哑点：正则只认「第 N 页」/「p. N」，导师实际写裸写法（教材 44 页），推导一次都没接住——加固上线后仍然 missing_marker。'],
+    'kbProgress 标记': ['导师回复末尾应追加的隐藏进度注释，服务端凭它记教学账。', 'commitAssistantProgress 校验并提交；模型忘写时由推导标记兜底。', '提示词式格式约定统计上不可靠：11-30 事故 12/13 轮没写，本次 KUaa 大多数轮也没写。'],
+    'missing_marker': ['模型没写标记、且推导轨也推不出来时的拒签原因，整轮的账作废。', 'R0-2 之后它只在「回复里没有任何界内页码引用」时出现；拒签反馈会提示下一轮补写。', '它让模型一次健忘传导成信息倒退：lastTaughtPage 不动、窗口不换、锚点停在旧位置。'],
+    'lastTaughtPage': ['进度状态里「已验证教到第几页」的硬记录，只在 marker 校验通过时更新。', 'P3 起随快照桥传给 l2-window 做锚点硬下限。', '本次它卡在 36 而实际教到 44：账与教学现实脱节八页，正是「无法推进」的体感来源。'],
+    'page_only 模式': ['教材没有可用概念卡队列（未构建或构建未完成）时的页级进度模式，只记位置、不判定窗口完成。', 'KUaa 即此模式：无概念队列，activeConceptId 恒空，概念链互斥不可能发生。', '排查时先确认模式——它直接排除掉 11-30 事故那类概念游标死锁。'],
+    '窗口界内过滤': ['推导标记第一道保险：只有落在已加载窗口（本场 15-44）内的页码引用才参与推导。', '越界引用（如「教材 53 页」）被直接丢弃；越界 marker 也会被 validate 拒签。', '正则放宽为裸写法后，界内过滤保证它不会把随口提到的大页码记成进度。'],
+    '回讲不推导': ['推导标记第二道保险：被引最大页低于已验证 lastTaughtPage 时不推导，退回 missing_marker。', '页码游标因此绝不回走——回讲一轮旧内容不会被记成「进度」。', '没有它，一次怀旧式复习就把游标拖回旧页，重蹈 11-30 回讲事故。'],
+    '拒签反馈': ['2026-11-25 设计：被拒的进度行记入 progress_state，下一轮提示词里由 rejectionDirectiveLine 告知模型「重写它」。', '只给同会话、6 小时内的拒签；模型据此修正自己的标记。', '本次暴露缺口：话术没有封口令，模型把内部拒签机制讲给了学员。'],
+    'cursor-drift 看门狗': ['R1-3（2026-11-30 落地）：每轮把游标页 vs 已验证教到页写进 logs/cursor-drift.jsonl，连续 3 轮异常即告警并打印对账命令。', '本次 02:34 正确触发过一次，是确认「加固代码在运行」的证据。', '它把「学员抗议才暴露」变成「日志里的一行」——但推导弹哑时它只能报 missing_marker，报不出哑的原因。'],
+    'C3 阶段二': ['PAGE_LEVEL_WINDOW_COMPLETE_ENABLED：允许 page_only 教材在报到窗口末页时提交 windowComplete 的闸门，2026-12-01 依据 KUaa 观测数据开启。', '开启前页级教材永远无法声明「窗口讲完」，只能等学员翻页或 12 轮兜底阈值；开启后下一轮 pendingAdvance 验证通过即换窗。', '它是「页面过不来」的最后一个闸门；BUG-0017 钳位、界内/回退校验、换窗相邻性检查继续做防线。'],
+    'pendingAdvance': ['auto-advance 的待推进凭据：导师提交 windowComplete 后落在会话上，下一轮验证通过才真正加载新窗口。', '验证书要求 teachingProgressVerified、会话 id、轮次 id 与 readingVersion 全部对得上，过期或错位一律不换。', '没有它，换窗时机与教学进度脱钩——窗口可能在没教完时被拉走，或教完了迟迟不来。'],
+    '兜底阈值': ['BUG-0018 的 12 轮停滞破除器：距上次换窗满 12 轮且教学已到窗尾（lastTaughtPage ≥ 末页 − slack）才强制换窗。', '只用于「导师教完了但从没正式声明完成」的场景；教学没到窗尾时按住不动并打日志。', '早期版本只看轮次，曾把 22-44 窗口在 lastTaughtPage=34 时强推，悄悄跳过整节——教学先行的闸门由此而来。']
+  };
+
+  var pop = document.createElement('div');
+  pop.className = 'term-pop';
+  pop.setAttribute('role', 'tooltip');
+  document.body.appendChild(pop);
+  var popOwner = null;
+
+  function showTerm(el){
+    var key = el.dataset.term;
+    var e = GLOSSARY[key];
+    if(!e) return;
+    pop.innerHTML = '<div class="tp-title">' + key + '</div>' +
+      '<div class="tp-row"><span class="tp-k">背景</span><span>' + e[0] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">可做</span><span>' + e[1] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">作用</span><span>' + e[2] + '</span></div>';
+    pop.dataset.open = '1';
+    var r = el.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(12, r.left + r.width/2 - pw/2), window.innerWidth - pw - 12);
+    var top = r.bottom + 8;
+    if(top + ph > window.innerHeight - 10) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(10, top) + 'px';
+    popOwner = el;
+    pop.id = 'term-pop-live';
+    el.setAttribute('aria-describedby', 'term-pop-live');
+  }
+  function hideTerm(){
+    pop.dataset.open = '0';
+    if(popOwner) popOwner.removeAttribute('aria-describedby');
+    popOwner = null;
+  }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t !== popOwner) showTerm(t);
+  });
+  document.addEventListener('mouseout', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t === popOwner) hideTerm();
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t) showTerm(t);
+  });
+  document.addEventListener('focusout', hideTerm);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') hideTerm(); });
+  window.addEventListener('scroll', hideTerm, {passive:true});
+
+  (function renderGlossary(){
+    var rows = Object.keys(GLOSSARY).map(function(k){
+      var e = GLOSSARY[k];
+      return '<tr><td><b>' + k + '</b></td><td>' + e[0] + '</td><td>' + e[1] + '</td><td>' + e[2] + '</td></tr>';
+    }).join('');
+    document.getElementById('glossary-table').insertAdjacentHTML('beforeend', rows);
+  })();
+})();
+</script>
+</body>
+</html>

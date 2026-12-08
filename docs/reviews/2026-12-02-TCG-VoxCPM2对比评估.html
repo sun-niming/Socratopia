@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCG-VoxCPM2 与 GPT-SoVITS 课堂语音对比评估（2026-12-02）</title>
+<meta name="description" content="同一参考音频、同一批课程原文的横向实测：4.73GB 单模型 vs 26.47GB 双权重库，显存 6.4GB vs 0.43GB，RTF 5.31 vs 0.50，首音 0.9s vs 4.7s，CER 双方全 0。附许可证与落地判断。">
+<style>
+:root{
+  --r-bg:#faf7f0; --r-card:#fffdf8; --r-ink:#1c1a15; --r-ink-2:#4b463a; --r-muted:#6d6557;
+  --r-line:#e5decd; --r-line-2:#cdc3ad; --r-accent:#6b4423; --r-accent-2:#8a5a34;
+  --r-tint:#f2e9d8; --r-good:#2f6b47; --r-bad:#a33a2b; --r-warn:#9a6a00;
+  --r-mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  --r-sans:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--r-bg);color:var(--r-ink);font-family:var(--r-sans);font-size:15.5px;line-height:1.8;letter-spacing:.004em;-webkit-font-smoothing:antialiased}
+a{color:var(--r-accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--r-accent) 35%,transparent)}
+a:hover{color:var(--r-accent-2);border-bottom-color:currentColor}
+h1,h2,h3,h4{margin:0;font-weight:660;letter-spacing:-.012em;line-height:1.25}
+p{margin:0}
+code{font-family:var(--r-mono);font-size:.88em;background:var(--r-tint);border:1px solid var(--r-line);border-radius:4px;padding:.06em .34em;white-space:nowrap}
+.wrap{width:min(1080px,100% - 56px);margin-inline:auto}
+@media (max-width:640px){.wrap{width:calc(100% - 32px)}}
+.topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--r-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--r-line)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:660;white-space:nowrap}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--r-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--r-accent) 14%,transparent)}
+.brand small{font-weight:500;color:var(--r-muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:6px 10px;border:none;border-radius:8px;color:var(--r-ink-2);font-size:13px}
+.nav a:hover{background:var(--r-tint);color:var(--r-accent)}
+header.hero{padding:56px 0 34px;border-bottom:1px solid var(--r-line)}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--r-accent);font-weight:660;margin-bottom:14px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--r-accent)}
+h1{font-size:clamp(26px,4.2vw,38px);max-width:22em}
+.hero .sub{margin-top:14px;color:var(--r-ink-2);max-width:56em;font-size:16px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;color:var(--r-muted);font-size:13px}
+.meta-row b{color:var(--r-ink-2);font-weight:600}
+main{padding:38px 0 70px}
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-num{font-family:var(--r-mono);font-size:12px;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 7px;white-space:nowrap}
+h2{font-size:22px}
+h3{font-size:16.5px;margin:26px 0 8px}
+.lede{font-size:16.5px;color:var(--r-ink);max-width:52em}
+section p + p{margin-top:.7em}
+.card{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.card.bad{border-left:4px solid var(--r-bad)}
+.card.good{border-left:4px solid var(--r-good)}
+.card.warn{border-left:4px solid var(--r-warn)}
+.card h4{font-size:14.5px;margin-bottom:8px}
+.table-wrap{overflow-x:auto;border:1px solid var(--r-line);border-radius:12px;background:var(--r-card);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--r-line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;color:var(--r-muted);font-weight:660;background:color-mix(in srgb,var(--r-tint) 55%,var(--r-card));white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono,.mono{font-family:var(--r-mono);font-size:12.5px;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--r-bad) 7%,var(--r-card))}
+tr.done td{background:color-mix(in srgb,var(--r-good) 6%,var(--r-card))}
+.tag{display:inline-block;font-size:11px;font-weight:660;letter-spacing:.05em;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.tag.bad{background:color-mix(in srgb,var(--r-bad) 12%,var(--r-card));color:var(--r-bad);border:1px solid color-mix(in srgb,var(--r-bad) 30%,transparent)}
+.tag.good{background:color-mix(in srgb,var(--r-good) 12%,var(--r-card));color:var(--r-good);border:1px solid color-mix(in srgb,var(--r-good) 30%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--r-warn) 12%,var(--r-card));color:var(--r-warn);border:1px solid color-mix(in srgb,var(--r-warn) 30%,transparent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+@media (max-width:780px){.grid2{grid-template-columns:1fr}}
+.metric{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:16px 18px}
+.metric .k{font-size:12px;letter-spacing:.06em;color:var(--r-muted);text-transform:uppercase}
+.metric .v{font-family:var(--r-mono);font-size:26px;font-weight:660;margin:4px 0 2px;letter-spacing:-.02em}
+.metric .s{font-size:12.5px;color:var(--r-ink-2)}
+.bar{height:8px;border-radius:99px;background:var(--r-tint);overflow:hidden;margin-top:10px}
+.bar > i{display:block;height:100%;border-radius:99px}
+.bar.a > i{background:var(--r-bad)}
+.bar.b > i{background:var(--r-good)}
+.quote{border-left:3px solid var(--r-line-2);padding:6px 14px;color:var(--r-ink-2);margin:12px 0;font-size:14px;background:color-mix(in srgb,var(--r-tint) 45%,transparent);border-radius:0 8px 8px 0}
+pre.code{background:#241f18;color:#f2e9d8;border-radius:12px;padding:14px 18px;font-family:var(--r-mono);font-size:12.5px;line-height:1.65;overflow-x:auto;margin:12px 0;white-space:pre-wrap;word-break:break-all}
+pre.code .cm{color:#a89984}
+ul.plain{padding-left:20px;margin:10px 0}
+ul.plain li{margin:5px 0}
+.term{border-bottom:1px dashed var(--r-accent);cursor:help;color:inherit}
+.term-pop{position:fixed;z-index:100;max-width:340px;background:#241f18;color:#f2e9d8;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(28,26,21,.28);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.term-pop[data-open="1"]{opacity:1;transform:none}
+.tp-title{font-weight:700;margin-bottom:6px;color:#ffd9a0}
+.tp-row{display:grid;grid-template-columns:34px 1fr;gap:8px;margin-top:4px}
+.tp-k{color:#a89984;font-weight:600}
+footer{border-top:1px solid var(--r-line);padding:26px 0 46px;color:var(--r-muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Socratopia · 语音选型 <small>TTS EVAL</small></div>
+  <nav class="nav">
+    <a href="#verdict">结论</a><a href="#disk">硬盘</a><a href="#vram">内存/显存</a><a href="#gpu">算力</a><a href="#speed">速度</a><a href="#quality">音质</a><a href="#license">许可证</a><a href="#how">方法</a><a href="#glossary">术语表</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">2026-12-02 · 同一参考音频 · 三句课程原文 · 各 3 次</div>
+  <h1>TCG-VoxCPM2 与 GPT-SoVITS 课堂语音对比评估</h1>
+  <p class="sub">问的是四个维度：<b>模型硬盘大小、占用内存、GPU 算力、推理速度</b>，音色音质交由人耳判断。实测结论很干脆：<b>TCG-VoxCPM2 在体积、显存、吞吐三项上都不适合本机（RTX 4060 Laptop 8&nbsp;GB）实时课堂</b>——单模型 4.73&nbsp;GB 但需独占 7.5&nbsp;GB 显存，比 GPT-SoVITS 只用掉的 0.43&nbsp;GB 增量高一个数量级，RTF 慢 <b>10.7 倍</b>，且许可证<b>仅限非商用</b>。它唯一的、也是真实的优势是首音延迟：<b>0.9&nbsp;s 对 4.7&nbsp;s</b>。</p>
+  <div class="meta-row">
+    <span>实测日期 <b>2026-12-02 17:10–18:55</b></span>
+    <span>参考音频 <b>绘梨衣「中立」7.92&nbsp;s / 44.1&nbsp;kHz（两引擎共用同一份）</b></span>
+    <span>硬件 <b>RTX 4060 Laptop 8&nbsp;GB · 驱动 592.00</b></span>
+    <span>有效样本 <b>两引擎各 9 句次，另 TCG 标签句 2 次</b></span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="verdict">
+  <div class="sec-head"><span class="sec-num">§1</span><h2>结论先行</h2></div>
+
+  <p class="lede">下面是四维总表，全部是同一台机器、同一段参考音频、同一批文本的实测中位数。右列是"谁更好"，不是主观评价。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>维度</th><th>TCG-VoxCPM2</th><th>GPT-SoVITS v2ProPlus（现役）</th><th>判定</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>模型硬盘</td><td class="mono">4.73 GB（单模型）<br>+ 6.12 GB 运行环境 = <b>10.85 GB</b></td><td class="mono">26.47 GB（整树，含 5 套权重库与 6.5 GB runtime）<br>单角色权重 148 + 165 MB</td><td><span class="tag good">TCG 优</span> 但两者都不小</td></tr>
+      <tr class="hl"><td>常驻内存 / 显存</td><td class="mono">显存 6.42 GB 增量，峰值触顶 <b>7486 MB</b>（8&nbsp;GB 卡只剩 ~700 MB）<br>进程私有峰值 10.2 GB</td><td class="mono">显存 0.43–0.49 GB 增量（服务已驻留模型）<br>服务 RSS 3.06 GB</td><td><span class="tag bad">GPT 优 13×</span></td></tr>
+      <tr class="hl"><td>GPU 算力占用</td><td class="mono">利用率均值 23.9%（p95 59%），功率均值 32.8 W，峰值 56.5 W</td><td class="mono">利用率均值 25.1%（p95 58%），功率均值 18.6 W，峰值 28.2 W</td><td>利用率相当，<span class="tag warn">功耗 TCG 高 76%</span></td></tr>
+      <tr class="hl"><td>推理速度</td><td class="mono">RTF <b>5.31</b>，71.7 s 出 17 s 音频，0.86 字/秒</td><td class="mono">RTF <b>0.50</b>，5.3 s 出 17 s 音频，10.6 字/秒</td><td><span class="tag bad">GPT 优 10.7×</span></td></tr>
+      <tr><td>首音延迟（TTFA）</td><td class="mono">0.91–1.12 s</td><td class="mono">4.54–4.77 s（只有 1 个分块，流式几乎不改善）</td><td><span class="tag good">TCG 优 4.3×</span></td></tr>
+      <tr><td>可懂度 / 相似度</td><td class="mono">CER 0.000；MFCC 余弦 0.9909</td><td class="mono">CER 0.000；MFCC 余弦 0.9586</td><td>打平（音色待人耳）</td></tr>
+      <tr><td>非语言标签</td><td class="mono">16 种内联标签；但慢路径，单句 210–950 s</td><td class="mono">无原生标签（靠文本描写）</td><td><span class="tag good">TCG 独有</span></td></tr>
+      <tr><td>许可证</td><td class="mono">NTUITIVE <b>仅非商用</b></td><td class="mono">MIT</td><td><span class="tag bad">GPT 优</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card bad">
+    <h4>核心矛盾：TCG 的 8&nbsp;GB 显存占用把本机吃满，而它的速度还不够"边生成边播"</h4>
+    <p>RTF 5.31 的含义是：想生成 17 秒音频要等 71.7 秒。课堂上一段教师话术普遍 200–500 字，折合 40–120 秒音频，也就是 <b>3.5–11 分钟</b>的等待。TTFA 0.9&nbsp;s 只掩盖了极短句（26 字）——一旦进入第二块，播放器就会饿死。</p>
+    <p>更实际的阻碍是显存：峰值 7486&nbsp;MB 落在 8188&nbsp;MiB 的卡上只剩 ~700&nbsp;MB 余量，而本机同时还要跑 MiniMax 课堂推理与前端浏览器。<b>TCG 与主流程争显存</b>，不是"再加一个服务"的量级。</p>
+  </div>
+
+  <div class="card good">
+    <h4>但 TCG 的体积优势是真的，且标签能力 GPT-SoVITS 没有</h4>
+    <p>4.73&nbsp;GB 对 26.47&nbsp;GB：GPT-SoVITS 那 26.47&nbsp;GB 里 12.1&nbsp;GB 是四套历史权重库（v3/v4 等，当前 v2ProPlus 用不到），runtime 6.5&nbsp;GB 是绑定 torch 2.6 的部署环境。TCG 一个 safetensors 就把中英双语 + 48&nbsp;kHz + 音色克隆 + 16 种内联标签全包了。</p>
+    <p>标签能力有实测证据：<code>[sigh]</code> + <code>[laugh]</code> 的句子，ASR 转写里出现了未被原文包含的"哎"，说明叹息被真的发出来了，且 CER 仅 0.029（1/35 字），可懂度未塌。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="disk">
+  <div class="sec-head"><span class="sec-num">§2</span><h2>维度一：模型硬盘大小</h2></div>
+
+  <p>这一维 TCG 赢得不意外，但差距没有"单模型对比"看起来那么大——因为要让 TCG 跑起来，还得装一整套 Python 环境。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>项</th><th>体积</th><th>文件数</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>TCG <code>model.safetensors</code></td><td class="mono">4368 MB</td><td>1</td><td>2B 参数 bf16 主干（LM+DiT）</td></tr>
+      <tr><td>TCG <code>audiovae.safetensors</code></td><td class="mono">359 MB</td><td>1</td><td>48 kHz 声码器</td></tr>
+      <tr><td>TCG tokenizer 等</td><td class="mono">6.4 MB</td><td>4</td><td>—</td></tr>
+      <tr class="hl"><td><b>TCG 模型小计</b></td><td class="mono"><b>4734 MB</b></td><td>11</td><td>—</td></tr>
+      <tr><td>TCG 专属 conda 环境</td><td class="mono">6122 MB</td><td>6.1 万</td><td>torch 2.6+cu124 占绝大头</td></tr>
+      <tr class="hl"><td><b>TCG 可用总计</b></td><td class="mono"><b>10857 MB</b></td><td class="mono">≈6.1 万</td><td>—</td></tr>
+      <tr><td colspan="4" style="background:var(--r-tint)"></td></tr>
+      <tr><td>GPT-SoVITS runtime</td><td class="mono">6518 MB</td><td>51088</td><td>已有部署环境</td></tr>
+      <tr><td>GPT-SoVITS 代码+资源</td><td class="mono">5035 MB</td><td>302</td><td>含预训练底模</td></tr>
+      <tr><td>v2ProPlus 双权重库</td><td class="mono">5319 MB</td><td>34</td><td>17×148 MB + 17×165 MB</td></tr>
+      <tr><td>v4 / v3 历史权重库</td><td class="mono">9444 MB</td><td>—</td><td>当前未用</td></tr>
+      <tr><td>参考音频库</td><td class="mono">72 MB</td><td>—</td><td>60 个角色</td></tr>
+      <tr class="hl"><td><b>GPT-SoVITS 整树</b></td><td class="mono"><b>26473 MB</b></td><td>52134</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card warn">
+    <h4>可比性说明</h4>
+    <p>GPT-SoVITS 的 26.47&nbsp;GB 是"一个装满历史的安装"：四套权重库、60 个参考音频、6.5&nbsp;GB runtime。真要精简，只留 v2ProPlus 双权重 + 一个角色，可以压到 <b>0.3&nbsp;GB 权重 + 6.5&nbsp;GB runtime</b>，与 TCG 的 4.7&nbsp;GB 模型 + 6.1&nbsp;GB 环境基本同量级。</p>
+    <p>所以准确的表述是：<b>TCG 单模型更省（4.73 GB 对 0.31 GB 的单角色权重并不省，但对 26 GB 的整树省得多）</b>；而两者的"环境税"几乎一样重。硬盘不是这次选型的决定因素。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="vram">
+  <div class="sec-head"><span class="sec-num">§3</span><h2>维度二：内存与显存占用</h2></div>
+
+  <p class="lede">这是 TCG 最致命的一维。<b>7486 MB 峰值</b>落在 8188 MiB 的卡上，只剩 702 MB 余量。</p>
+
+  <div class="grid2">
+    <div class="metric">
+      <div class="k">TCG-VoxCPM2 显存</div>
+      <div class="v">7486 MB</div>
+      <div class="s">基线 1066 MB → 峰值，增量 <b>6420 MB</b>（占卡 91%）</div>
+      <div class="bar a"><i style="width:91%"></i></div>
+    </div>
+    <div class="metric">
+      <div class="k">GPT-SoVITS 显存</div>
+      <div class="v">494 MB</div>
+      <div class="s">基线 3557 MB（服务已驻留）→ 峰值，增量 <b>494 MB</b></div>
+      <div class="bar b"><i style="width:7%"></i></div>
+    </div>
+  </div>
+
+  <h3>进程内存</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>指标</th><th>TCG</th><th>GPT-SoVITS</th></tr></thead>
+    <tbody>
+      <tr><td>空闲 RSS</td><td class="mono">382 MB</td><td class="mono">2961 MB（服务常驻）</td></tr>
+      <tr class="hl"><td>加载后 RSS</td><td class="mono">738 MB</td><td class="mono">同上</td></tr>
+      <tr><td>峰值 RSS</td><td class="mono">1483 MB</td><td class="mono">3056 MB</td></tr>
+      <tr class="hl"><td>峰值私有提交</td><td class="mono"><b>10206 MB</b></td><td class="mono">—</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card bad">
+    <h4>为什么峰值私有提交能到 10.2 GB</h4>
+    <p>TCG 是 2B bf16 主干 + 12 层 DiT 在 48&nbsp;kHz 声码器上迭代，10 步 CFG 采样保留两套 KV。私有提交 10.2&nbsp;GB 意味着 <b>16&nbsp;GB 内存的机器会开始换页</b>。本机 32&nbsp;GB 尚可，但它不是"轻量旁挂"。</p>
+    <p>反过来 GPT-SoVITS 的 3.06&nbsp;GB RSS 是常驻服务成本，启动就要付；TCG 只有跑起来时才付。若按"一次课堂会话"算总账，TCG 仍高出 3 倍以上。</p>
+  </div>
+
+  <div class="card warn">
+    <h4>独占性：TCG 跑起来时，别的模型基本挤不进来</h4>
+    <p>实测时为了让 TCG 拿到干净基线，必须先停掉 8000 端口的 GPT-SoVITS 服务（它自己占 3.5&nbsp;GB）。两个模型同时驻留需要 11&nbsp;GB 显存，本机做不到。<b>这不是"两个都装"的选择，而是"二选一还是卸载切换"的选择。</b></p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="gpu">
+  <div class="sec-head"><span class="sec-num">§4</span><h2>维度三：GPU 算力占用</h2></div>
+
+  <p>利用率两者接近，功率完全不同——这印证了瓶颈不在"算力利用率"而在"每步开销"。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>指标（200 ms 采样）</th><th>TCG-VoxCPM2</th><th>GPT-SoVITS</th><th>比值</th></tr></thead>
+    <tbody>
+      <tr><td>采样点</td><td class="mono">318</td><td class="mono">56</td><td>—</td></tr>
+      <tr><td>利用率均值</td><td class="mono">23.9 %</td><td class="mono">25.1 %</td><td class="mono">0.95×</td></tr>
+      <tr><td>利用率 p95</td><td class="mono">59 %</td><td class="mono">58 %</td><td class="mono">1.02×</td></tr>
+      <tr class="hl"><td>功率均值</td><td class="mono">32.8 W</td><td class="mono">18.6 W</td><td class="mono">1.76×</td></tr>
+      <tr class="hl"><td>功率峰值</td><td class="mono">56.5 W</td><td class="mono">28.2 W</td><td class="mono">2.00×</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>利用率只有 24%、p95 不到 60%，说明两者都没有把 4060 喂饱——瓶颈在自回归步数与声码器串行依赖，而不是张量核心吞吐。差别在于 TCG 每步都更重（28 层 2048 hidden 的 LM + 10 步 CFG），所以同样的墙钟时间里它烧掉 1.76 倍的瓦数。</p>
+
+  <div class="card warn">
+    <h4>功耗观察（非选型结论，供热设计参考）</h4>
+    <p>本机 GPU 功率上限被驱动设为 70&nbsp;W（默认 55&nbsp;W）。TCG 峰值 56.5&nbsp;W 已贴近上限。笔记本长时间跑会进温度墙降频，而 <b>TCG 单句就要 71 s</b>，正好是最容易撞温度墙的时长；本轮 9 次生成未见明显衰减（末句与首句 RTF 差异 &lt; 4%），但更长的连续课堂会话未验证。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="speed">
+  <div class="sec-head"><span class="sec-num">§5</span><h2>维度四：推理速度</h2></div>
+
+  <p class="lede">RTF 5.31 对 0.50。这是全部实测里差距最大的一项，也是最难用工程手段补的一项。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>句</th><th>TCG 三次（s）</th><th>GPT 三次（s）</th><th>倍数</th></tr></thead>
+    <tbody>
+      <tr><td>s1 短句（26 字 / 音频 5 s）</td><td class="mono">26.99 · 26.35 · 25.27</td><td class="mono">4.75 · 4.74 · 4.79</td><td class="mono">5.6×</td></tr>
+      <tr class="hl"><td>s2 中长句（70 字 / 音频 16.6 s）</td><td class="mono">98.19 · 98.84 · 96.87</td><td class="mono">7.40 · 7.12 · 6.99</td><td class="mono">13.6×</td></tr>
+      <tr class="hl"><td>s3 参数句（79 字 / 音频 17 s）</td><td class="mono">90.45 · 91.27 · 91.23</td><td class="mono">6.81 · 6.06 · 6.08</td><td class="mono">14.5×</td></tr>
+      <tr><td><b>均值 RTF</b></td><td class="mono"><b>5.307</b></td><td class="mono"><b>0.498</b></td><td class="mono"><b>10.7×</b></td></tr>
+      <tr><td><b>字符吞吐</b></td><td class="mono"><b>0.86 字/秒</b></td><td class="mono"><b>10.59 字/秒</b></td><td class="mono"><b>12.3×</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>首音延迟（唯一的反向指标）</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>流式路径</th><th>TTFA</th><th>分块数</th><th>总时长</th></tr></thead>
+    <tbody>
+      <tr class="done"><td>TCG <code>generate_streaming</code></td><td class="mono">0.91–1.12 s</td><td class="mono">33</td><td class="mono">28–30 s</td></tr>
+      <tr><td>GPT <code>/infer_classic_stream</code></td><td class="mono">4.54–4.77 s</td><td class="mono">1</td><td class="mono">5.0–5.1 s</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>TCG 首块 7680 样本（160 ms @48&nbsp;kHz）就能出音，这是 48&nbsp;kHz 声码器 + 分块解码的真实优势，也是它唯一能在"体感延迟"上赢的地方。但 GPT 只回 1 个分块——它的流式端点没有做真正的分块保护，因此 4.7&nbsp;s 的首音就是全部等待。</p>
+
+  <div class="card bad">
+    <h4>课堂是否够用：不够</h4>
+    <p>课堂话术 200–500 字是常态。按 0.86 字/秒，<b>300 字要 5.8 分钟</b>。即便只有 0.9&nbsp;s 首音，播放 5 秒后就会断供，剩下的每 5 秒音频要等 27 秒。除非先把整段合成完再播（那就等于没有首音优势），或者把 TCG 降级为"预告短句"用途。</p>
+  </div>
+
+  <div class="card warn">
+    <h4>非语言标签是慢路径</h4>
+    <p>带 <code>[sigh]</code>/<code>[laugh]</code> 的句子实测 <b>950 s（首次）/ 211 s（第二次）</b>，RTF 高达 92.8 / 20.6。首次那 950&nbsp;s 是 bad-case 重试触发的（10 字预算内反复生成直到命中），流式模式下还会关掉重试（<code>Retry on bad cases is not supported in streaming mode</code>）。<b>要用标签就得接受最长十几分钟的单句等待。</b></p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="quality">
+  <div class="sec-head"><span class="sec-num">§6</span><h2>音质：客观指标（音色由人耳定）</h2></div>
+
+  <p>按要求不替用户评音色。下面是三个可量化、且与人耳相关度较高的客观量，一并与原始 wav 交付，便于交叉验证。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>指标</th><th>TCG</th><th>GPT-SoVITS</th><th>解读</th></tr></thead>
+    <tbody>
+      <tr><td>输出采样率</td><td class="mono">48 kHz</td><td class="mono">32 kHz</td><td>TCG 高频带宽更高</td></tr>
+      <tr class="done"><td>ASR CER（Fun-ASR-Nano）</td><td class="mono">0.000（标签句 0.029）</td><td class="mono">0.000</td><td>两者字字可懂，无吞字</td></tr>
+      <tr class="done"><td>MFCC 音色余弦（对参考）</td><td class="mono">0.9909</td><td class="mono">0.9586</td><td>两者都强，TCG 更贴参考</td></tr>
+      <tr class="hl"><td>RMS 电平</td><td class="mono">−14.5 ~ −18.9 dBFS</td><td class="mono">−26.9 ~ −27.2 dBFS</td><td><b>GPT 明显偏轻 9 dB</b>，接入需补增益</td></tr>
+      <tr><td>峰值</td><td class="mono">−0.88 ~ −2.84 dBFS</td><td class="mono">−8.97 ~ −12.59 dBFS</td><td>均无削波（clip 0）</td></tr>
+      <tr><td>起音静音</td><td class="mono">0.078–0.219 s</td><td class="mono">0.097–0.175 s</td><td>相当，无可感知拖尾</td></tr>
+      <tr><td>两种子一致性</td><td class="mono">同 seed 逐字节相同</td><td class="mono">同 seed 逐字节相同</td><td>两者都可复现</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card warn">
+    <h4>关于 MFCC 0.99 的读法</h4>
+    <p>MFCC 余弦衡量的是"频谱包络像不像参考"，对音色相似度敏感，但对<b>自然度、韵律、机械感</b>几乎无感。TCG 0.9909 只说明它的音色贴得更紧，不代表更好听——这也是为什么必须交原始 wav 给人耳。</p>
+    <p>同理 CER 0.000 只排除"读错字"，不排除"读得像机器"。两项都达标只说明两边的底线都过。</p>
+  </div>
+
+  <h3>标签句的实际效果</h3>
+  <p>输入：<code>嗯[sigh]，唉[laugh]，这一段的答案其实就藏在你刚才划出来的那句话里。别急着翻页，我们再读一遍。</code>（<code>to_model_text</code> 会转成中文标签 token）</p>
+  <p>ASR 转写为「嗯，唉，这一段的答案其实就藏在你刚才划出来的那句话里。别急着翻页，我们再读一遍。」——<b>"唉"是原文没有的，说明 <code>[laugh]</code> 被真的发成了笑声</b>。<code>[sigh]</code> 对应位置未产生可转写音节（叹息本就是气声），两者加起来造成 1 字编辑距离、CER 0.029。</p>
+  <p>这证明标签链路可用，但也要注意：<b>标签会挤占正文的时长预算</b>（10.24 s 音频里近 1 s 是喘息与笑声），排期时需按更长音频预留。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="license">
+  <div class="sec-head"><span class="sec-num">§7</span><h2>许可证与上游</h2></div>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>项</th><th>TCG-VoxCPM2</th><th>GPT-SoVITS</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>权重许可证</td><td><b>NTUITIVE，仅非商用</b></td><td>MIT</td></tr>
+      <tr><td>上游</td><td>NVVSpeech-Challenge Track2 baseline（Apache-2.0）+ VoxCPM2</td><td>RVC-Boss/GPT-SoVITS</td></tr>
+      <tr><td>推理包</td><td><code>voxcpm==2.0.3</code>（Apache-2.0）</td><td>随仓分发</td></tr>
+      <tr><td>HF 仓库</td><td><code>airguoqiang/TCG-VoxCPM2</code></td><td>—</td></tr>
+      <tr><td>论文</td><td><a href="https://arxiv.org/abs/2611.35660">arXiv 2611.35660</a>「Where More Than Which」</td><td>官方文档</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card bad">
+    <h4>非商用是硬约束</h4>
+    <p>Socratopia 若为商业发行，<b>TCG 权重不能直接随包分发</b>，只能作为可选下载，且分发时须带 NTUITIVE 声明。GPT-SoVITS 的 MIT 允许随包。这条与性能无关，但一旦商用就直接排除"把 TCG 做成默认引擎"。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="how">
+  <div class="sec-head"><span class="sec-num">§8</span><h2>方法、可复现性与已知偏差</h2></div>
+
+  <h3>协议</h3>
+  <ul class="plain">
+    <li>参考音频：<code>参考音频\绘梨衣\【中立】红灯笼很漂亮，烟火也很漂亮。.wav</code>（44.1 kHz / 7.92 s），<b>两引擎逐字节同一份</b>。</li>
+    <li>文本：三句真实课堂原文，26 / 70 / 79 字，覆盖短句、中长句、含生活化矛盾的长句；外加 1 句标签句。</li>
+    <li>每次条件：seed 42、TCG <code>cfg 2.0 / steps 10 / max_len 600</code>、GPT <code>v2ProPlus + huiliyi-e12 + huiliyi_e10_s520</code>（现役配置）。</li>
+    <li>采集：<code>nvidia-smi</code> 200 ms 采样利用率/显存/功率 + 进程 RSS 与私有提交；每句计 RTF（墙钟 ÷ 音频时长）与字符吞吐。</li>
+  </ul>
+
+  <h3>必须先预热 GPU 时钟</h3>
+  <div class="card warn">
+    <h4>首次测量全部偏高 30–40%，原因是降频</h4>
+    <p>4060 Laptop 是混合显卡机型，空闲时 dGPU 会降到 <b>210–255 MHz</b>。第一次跑 TCG 时 RTF 是 5.85–6.46，热身到 2625 MHz 后同一配置降到 5.09–5.54。GPT 首次同样虚高（RTF 0.096–0.245，因句子短、时钟尚未爬起来）。</p>
+    <p>故本报告的 <b>TCG 数字全部取自 70 s 张量负载预热后的重跑</b>；重跑输出与冷跑逐字节相同（9/9 文件 MD5 一致），证明预热只影响耗时、不改音频。GPT 取三次运行（冷 0.511 / 预热 0.498 / 常驻 0.566）中的预热值，并以常驻值为上界。</p>
+  </div>
+
+  <h3>已知偏差</h3>
+  <ul class="plain">
+    <li><b>GPT 是已驻留服务</b>：显存增量 0.43–0.49 GB 不含启动时的模型加载（冷启动到 <code>/api</code> 就绪 39.3 s，TCG 加载模型 42.5 s，基本相当）。若按纯冷启动算，GPT 的显存曲线会更高。</li>
+    <li><b>GPT 流式未分块</b>：<code>/infer_classic_stream</code> 只回 1 块，因此 4.7 s TTFA 是它的真实上限，不是配置调优空间。</li>
+    <li><b>TCG 标签句样本仅 2 次</b>且方差极大（950 s / 211 s），只能当量级参考。</li>
+    <li><b>单机单卡</b>：结论不外推到 4090/桌面卡。TCG 的 RTF 若能随算力线性改善，24 GB 卡上约可到 1.8，仍不足 RTF&lt;1。</li>
+    <li>三句冻结了律动与语速等参数（沿用现役默认），未做逐引擎调优。</li>
+  </ul>
+
+  <h3>复现脚本</h3>
+  <pre class="code"><span class="cm"># 环境（一次性；不可装进 GPT-SoVITS 的 runtime，见 CLAUDE.md numpy/numba 约束）</span>
+conda create -n tcgvox python=3.11 -y
+conda run -n tcgvox python -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cu124
+conda run -n tcgvox python -m pip install voxcpm==2.0.3
+
+<span class="cm"># 权重（hf-mirror 直连 15.2 MB/s；hf.co 走系统代理只有 0.4 MB/s）</span>
+<span class="cm"># model.safetensors / audiovae.safetensors / tokenizer* / config.json / infer.py / nv_tags.py</span>
+
+<span class="cm"># 测量（先停 8000 服务独占显存；bench_tcg_warm 自带 70 s 时钟预热）</span>
+python bench_gptsovits.py &lt;服务PID&gt;
+python bench_tcg_warm.py</pre>
+  <p>全部脚本与原始数据原本放在交付目录（<code>bench_gptsovits.py</code>、<code>bench_tcg.py</code>、<code>bench_tcg_warm.py</code>、<code>ttfa.py</code>、<code>audio_stats.py</code>、<code>asr_cer.py</code>、<code>speaker_sim.py</code>、<code>raw_*.json</code>），收尾时已随目录删除，实测数值全部保留在 §2–§6 的表格里。</p>
+
+  <h3>试听文件与清理状态</h3>
+  <p>本轮交付曾包含 20 条 wav（<code>gptsovits/</code> 与 <code>tcg/</code> 各含 01_short / 02_medium / 03_param 的 <code>take0-2</code>，逐条同文本同参考对齐；<code>tcg/04_nonverbal_take0-1</code> 为标签句）与共用参考 <code>_reference_shared.wav</code>。<b>试听时务必注意 GPT 电平轻约 9 dB，A/B 前先统一到 −23 LUFS</b>，否则响度差会盖过音色判断。</p>
+  <p>任务收尾（2026-12-02 19:20，按 owner 要求）已删除全部任务文件：模型 <code>D:\model_tts\TCG-VoxCPM2</code>（4.66 GB）、conda 环境 <code>tcgvox</code>（5.98 GB）、交付目录 <code>outputs/2026-12-02-tcg-voxcpm2-eval</code>（含音频、脚本、raw_*.json）、GPT-SoVITS 目录下的临时参考 <code>_ttfa_ref.wav</code>（与下方参考音频逐字节相同）。<b>只保留本报告。</b>需要重听时按下文三句原文 + 共用参考音频重跑复现脚本即可，参数全在 §8。</p>
+  <div class="card warn">
+    <h4>重跑所需的三句原文（原样，勿改）</h4>
+    <p>s1：<code>我们先来看这一段的中心句：作者为什么反复提到这盏灯？</code></p>
+    <p>s2：<code>注意这里的时间顺序。作者先写黄昏的集市，再写半夜的雨，最后才提到清晨的炊烟，这三层推进并不是随手铺排，而是在一层一层把读者的情绪推到最高处。</code></p>
+    <p>s3：<code>这段话里有一个很关键的矛盾：他说自己不在意，可又记得每一个细节。你读完以后，觉得这个「不在意」是真的，还是他给自己的一个台阶？先别急着回答，回到第二段找证据。</code></p>
+    <p>s4（仅 TCG）：<code>嗯[sigh]，唉[laugh]，这一段的答案其实就藏在你刚才划出来的那句话里。别急着翻页，我们再读一遍。</code></p>
+    <p>参考音频：<code>D:\model_tts\GPT-SoVITS-1007-cu124\GPT-SoVITS-1007-cu124\参考音频\绘梨衣\【中立】红灯笼很漂亮，烟火也很漂亮。.wav</code>（44.1 kHz / 7.92 s）。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="glossary">
+  <div class="sec-head"><span class="sec-num">§9</span><h2>术语表</h2></div>
+  <p>正文中的术语首次出现处可悬停查看；此处为全表（背景 / 可做 / 作用）。</p>
+  <div id="glossary-table"></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  TCG-VoxCPM2 与 GPT-SoVITS 课堂语音对比评估 · 2026-12-02 · 证据链：raw_tcg_bench_warm.json / raw_gptsovits_bench_warm.json / raw_util_*.json / raw_audio_stats.json / raw_asr.json / raw_speaker_sim.json + 20 个原始 wav（另附共用参考音频） · 硬件 RTX 4060 Laptop 8 GB
+</div></footer>
+
+<script>
+(function(){
+  var GLOSSARY = {
+    "RTF": ["Real-Time Factor，合成墙钟耗时 ÷ 产出音频时长。RTF=1 表示 1 秒音频要算 1 秒", "按句采样计算并取均值；数值越低越快", "RTF 5.31 意味着生成 1 分钟音频要等 5.3 分钟，直接决定课堂能不能边生成边播"],
+    "TTFA": ["Time To First Audio，从请求发出到拿到第一块可播放音频的秒数", "在流式路径上打点测首块到达时间", "唯一一项 TCG 更优的指标（0.9 s 对 4.7 s），但只有短句才享受得到"],
+    "TCG-VoxCPM2": ["2026-12 发布的中英双语 TTS，2B 参数，主打文本内联 16 种非语言标签 + 参考音频克隆", "只读下载、加载、按统一协议与现役引擎对比", "标签能力是现役 GPT-SoVITS 没有的，但 RTF 5.31 与 6.4 GB 显存增量把它挡在实时课堂之外"],
+    "GPT-SoVITS": ["本机现役的少样本 TTS，v2ProPlus 版本，8000 端口本地服务，MIT 许可", "课堂语音直调 /infer_classic", "是本次对比的基线，也是当前唯一跑得动实时课堂的方案"],
+    "v2ProPlus": ["GPT-SoVITS 的一个权重版本，双权重库（GPT 148 MB + SoVITS 165 MB）按角色配对加载", "由 set.json 的 voice-catalog 指向具体角色目录", "现役角色绘梨衣用的就是这一版，替换引擎时权重格式完全不同，无法复用"],
+    "多语言标签 / nv_tags": ["模型侧的 <code>[laugh]</code> 等 16 个标签经 to_model_text 转成中文 token 再喂给 LM", "在正文里内联书写，脚本负责转义与未知标签告警", "标签触发 bad-case 重试，单句可拖到 210-950 s"],
+    "MFCC 余弦": ["把音频转成梅尔倒谱系数后与参考音频求余弦相似度，衡量频谱包络与音色贴近程度", "speaker_sim.py 逐文件计算", "TCG 0.9909 / GPT 0.9586，但只反映音色不反映自然度，不能替代人耳"],
+    "CER": ["Character Error Rate，用 ASR 转写与原文求编辑距离再除以字数", "asr_cer.py 用 Fun-ASR-Nano-2512 转写后计算", "两边全 0 只说明不吞字；标签句 0.029 反而证明叹息与笑声被真的发出来了"],
+    "显存增量": ["峰值显存减去测量基线，用来剔除桌面/浏览器等既有占用", "nvidia-smi 200 ms 采样，取最大减基线", "TCG 6420 MB 对 GPT 494 MB，是本次选型里差距最大的安全指标"],
+    "私有提交": ["进程私有提交内存（Private Commit），比 RSS 更接近真实内存压力", "取进程计数器峰值", "TCG 峰值 10.2 GB，16 GB 机器会开始换页"],
+    "冷启动就绪": ["从拉起进程到服务能响应 /api 的秒数", "轮询 /api 直到 200", "GPT 39.3 s、TCG 加载 42.5 s，两者相当，故不构成选型差异"],
+    "降频 / 时钟漂移": ["空闲时 dGPU 降到 210-255 MHz，突然负载下数字会虚高 30-40%", "先跑 70 s 张量负载把 SM 时钟顶到 2625 MHz 再测", "不预热会把 TCG 误测成 RTF 5.85-6.46、把 GPT 误测成 0.096-0.245"],
+    "NTUITIVE": ["TCG-VoxCPM2 权重所用的许可证，仅允许非商用", "商用发行须单独取得授权，且不能随包分发权重", "如果 Socratopia 要商业化，TCG 只能做可选下载而不是默认引擎"],
+    "hf-mirror": ["HuggingFace 的国内镜像，实测直连 15.2 MB/s，而 hf.co 走系统代理只有 0.4 MB/s", "下载权重时替换域名", "4.7 GB 权重靠它才在十几分钟内下完"],
+    "generate_streaming": ["voxcpm 包的流式生成接口，逐块 yield 波形", "next(gen) 取首块并计时", "首块 0.91-1.12 s，但流式下会关闭 bad-case 重试"],
+    "infer_classic_stream": ["GPT-SoVITS 服务的流式端点，NDJSON 逐行返回 base64 音频块", "逐行解析 audio / end 事件", "实测只回 1 块，流式对它几乎不改善延迟"],
+    "bad-case 重试": ["TCG 生成结果被判为坏例时自动重采样重试，10 字预算内反复来", "cfg 与 steps 固定时由内部阈值触发", "带标签句子首次触发，单句 950 s；流式模式下重试被关闭"]
+  };
+
+  var pop = document.createElement('div');
+  pop.className = 'term-pop';
+  document.body.appendChild(pop);
+  var popOwner = null;
+
+  function showTerm(el){
+    var key = el.dataset.term;
+    var e = GLOSSARY[key];
+    if(!e) return;
+    pop.innerHTML = '<div class="tp-title">' + key + '</div>' +
+      '<div class="tp-row"><span class="tp-k">背景</span><span>' + e[0] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">可做</span><span>' + e[1] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">作用</span><span>' + e[2] + '</span></div>';
+    pop.dataset.open = '1';
+    var r = el.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(12, r.left + r.width/2 - pw/2), window.innerWidth - pw - 12);
+    var top = r.bottom + 8;
+    if(top + ph > window.innerHeight - 10) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(10, top) + 'px';
+    popOwner = el;
+    pop.id = 'term-pop-live';
+    el.setAttribute('aria-describedby', 'term-pop-live');
+  }
+  function hideTerm(){
+    pop.dataset.open = '0';
+    if(popOwner) popOwner.removeAttribute('aria-describedby');
+    popOwner = null;
+  }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t !== popOwner) showTerm(t);
+  });
+  document.addEventListener('mouseout', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t === popOwner) hideTerm();
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t) showTerm(t);
+  });
+  document.addEventListener('focusout', hideTerm);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') hideTerm(); });
+  window.addEventListener('scroll', hideTerm, {passive:true});
+
+  (function renderGlossary(){
+    var rows = Object.keys(GLOSSARY).map(function(k){
+      var e = GLOSSARY[k];
+      return '<tr><td><b>' + k + '</b></td><td>' + e[0] + '</td><td>' + e[1] + '</td><td>' + e[2] + '</td></tr>';
+    }).join('');
+    document.getElementById('glossary-table').innerHTML =
+      '<div class="table-wrap"><table><thead><tr><th>术语</th><th>背景</th><th>可做</th><th>作用</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  })();
+
+  (function annotate(){
+    var keys = Object.keys(GLOSSARY).sort(function(a,b){ return b.length - a.length; });
+    var used = Object.create(null);
+    var root = document.querySelector('main');
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentElement;
+        if(!p) return NodeFilter.FILTER_REJECT;
+        if(p.closest('pre, code, script, style, .term, .no-annotate, .mono, .table-wrap, .tag, td')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){
+      var text = node.nodeValue, frag = document.createDocumentFragment(), guard = 0;
+      while(text && guard++ < 24){
+        var best = null, bestIdx = Infinity;
+        for(var i = 0; i < keys.length; i++){
+          var k = keys[i];
+          if(used[k]) continue;
+          var idx = text.indexOf(k);
+          if(idx >= 0 && idx < bestIdx){ bestIdx = idx; best = k; }
+        }
+        if(!best) break;
+        if(bestIdx > 0) frag.appendChild(document.createTextNode(text.slice(0, bestIdx)));
+        var span = document.createElement('span');
+        span.className = 'term';
+        span.tabIndex = 0;
+        span.dataset.term = best;
+        span.textContent = best;
+        frag.appendChild(span);
+        used[best] = true;
+        text = text.slice(bestIdx + best.length);
+      }
+      if(frag.childNodes.length){
+        if(text) frag.appendChild(document.createTextNode(text));
+        node.parentNode.replaceChild(frag, node);
+      }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

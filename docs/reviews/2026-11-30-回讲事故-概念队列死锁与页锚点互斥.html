@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回讲事故调查 · 概念队列死锁与页锚点互斥（2026-11-30）</title>
+<meta name="description" content="2026-11-30 11:56 课堂（LLM应用工程）导师在讲完异常章后回讲第 88-89 页的逻辑链根因分析。">
+<style>
+:root{
+  --r-bg:#faf7f0; --r-card:#fffdf8; --r-ink:#1c1a15; --r-ink-2:#4b463a; --r-muted:#6d6557;
+  --r-line:#e5decd; --r-line-2:#cdc3ad; --r-accent:#6b4423; --r-accent-2:#8a5a34;
+  --r-tint:#f2e9d8; --r-good:#2f6b47; --r-bad:#a33a2b; --r-warn:#9a6a00;
+  --r-mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",monospace;
+  --r-sans:system-ui,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--r-bg);color:var(--r-ink);font-family:var(--r-sans);font-size:15.5px;line-height:1.8;letter-spacing:.004em;-webkit-font-smoothing:antialiased}
+a{color:var(--r-accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--r-accent) 35%,transparent)}
+a:hover{color:var(--r-accent-2);border-bottom-color:currentColor}
+h1,h2,h3,h4{margin:0;font-weight:660;letter-spacing:-.012em;line-height:1.25}
+p{margin:0}
+code{font-family:var(--r-mono);font-size:.88em;background:var(--r-tint);border:1px solid var(--r-line);border-radius:4px;padding:.06em .34em;white-space:nowrap}
+.wrap{width:min(1080px,100% - 56px);margin-inline:auto}
+@media (max-width:640px){.wrap{width:calc(100% - 32px)}}
+.topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--r-bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--r-line)}
+.topbar .wrap{display:flex;align-items:center;gap:18px;height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:660;white-space:nowrap}
+.brand .dot{width:8px;height:8px;border-radius:50%;background:var(--r-bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--r-bad) 14%,transparent)}
+.brand small{font-weight:500;color:var(--r-muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.nav{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:none;padding:6px 10px;border:none;border-radius:8px;color:var(--r-ink-2);font-size:13px}
+.nav a:hover{background:var(--r-tint);color:var(--r-accent)}
+header.hero{padding:56px 0 34px;border-bottom:1px solid var(--r-line)}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--r-bad);font-weight:660;margin-bottom:14px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--r-bad)}
+h1{font-size:clamp(26px,4.2vw,38px);max-width:22em}
+.hero .sub{margin-top:14px;color:var(--r-ink-2);max-width:56em;font-size:16px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;color:var(--r-muted);font-size:13px}
+.meta-row b{color:var(--r-ink-2);font-weight:600}
+main{padding:38px 0 70px}
+section{margin-top:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.sec-num{font-family:var(--r-mono);font-size:12px;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 7px;white-space:nowrap}
+h2{font-size:22px}
+h3{font-size:16.5px;margin:26px 0 8px}
+.lede{font-size:16.5px;color:var(--r-ink);max-width:52em}
+section p + p{margin-top:.7em}
+.card{background:var(--r-card);border:1px solid var(--r-line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.card.bad{border-left:4px solid var(--r-bad)}
+.card.good{border-left:4px solid var(--r-good)}
+.card.warn{border-left:4px solid var(--r-warn)}
+.card h4{font-size:14.5px;margin-bottom:8px}
+.table-wrap{overflow-x:auto;border:1px solid var(--r-line);border-radius:12px;background:var(--r-card);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--r-line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;color:var(--r-muted);font-weight:660;background:color-mix(in srgb,var(--r-tint) 55%,var(--r-card));white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono,.mono{font-family:var(--r-mono);font-size:12.5px;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--r-bad) 7%,var(--r-card))}
+tr.pivot td{background:color-mix(in srgb,var(--r-warn) 10%,var(--r-card))}
+.tag{display:inline-block;font-size:11px;font-weight:660;letter-spacing:.05em;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.tag.bad{background:color-mix(in srgb,var(--r-bad) 12%,var(--r-card));color:var(--r-bad);border:1px solid color-mix(in srgb,var(--r-bad) 30%,transparent)}
+.tag.good{background:color-mix(in srgb,var(--r-good) 12%,var(--r-card));color:var(--r-good);border:1px solid color-mix(in srgb,var(--r-good) 30%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--r-warn) 12%,var(--r-card));color:var(--r-warn);border:1px solid color-mix(in srgb,var(--r-warn) 30%,transparent)}
+.chain{display:grid;gap:10px;margin:18px 0}
+.chain-lane{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:start}
+.chain-lane .lane-name{font-weight:660;font-size:13px;padding-top:10px;color:var(--r-ink-2)}
+.lane-steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.step{background:var(--r-card);border:1px solid var(--r-line-2);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.5;max-width:290px}
+.step b{display:block;font-size:12.5px}
+.step .src{font-family:var(--r-mono);font-size:11px;color:var(--r-muted);white-space:normal}
+.step.lock{border-color:var(--r-bad);background:color-mix(in srgb,var(--r-bad) 6%,var(--r-card))}
+.step.arrow-free{max-width:none}
+.arr{color:var(--r-muted);font-weight:700}
+.clash{border:2px dashed var(--r-bad);border-radius:12px;padding:14px 16px;background:color-mix(in srgb,var(--r-bad) 5%,var(--r-card));margin:6px 0 0 130px;font-size:14px}
+@media (max-width:760px){.chain-lane{grid-template-columns:1fr}.clash{margin-left:0}}
+.quote{border-left:3px solid var(--r-line-2);padding:6px 14px;color:var(--r-ink-2);margin:12px 0;font-size:14px;background:color-mix(in srgb,var(--r-tint) 45%,transparent);border-radius:0 8px 8px 0}
+.quote .who{font-size:12px;color:var(--r-muted);display:block;margin-top:4px}
+pre.code{background:#241f18;color:#f2e9d8;border-radius:12px;padding:14px 18px;font-family:var(--r-mono);font-size:12.5px;line-height:1.65;overflow-x:auto;margin:12px 0}
+pre.code .cm{color:#a89984}
+ol.fix{counter-reset:fix;list-style:none;padding:0;margin:14px 0;display:grid;gap:12px}
+ol.fix>li{counter-increment:fix;background:var(--r-card);border:1px solid var(--r-line);border-radius:12px;padding:14px 18px 14px 56px;position:relative}
+ol.fix>li::before{content:"P" counter(fix);position:absolute;left:14px;top:15px;font-family:var(--r-mono);font-size:12px;font-weight:700;color:var(--r-accent);border:1px solid var(--r-line-2);border-radius:6px;padding:2px 6px}
+ol.fix h4{font-size:14.5px;margin-bottom:4px}
+.term{border-bottom:1px dashed var(--r-accent);cursor:help;color:inherit}
+.term-pop{position:fixed;z-index:100;max-width:340px;background:#241f18;color:#f2e9d8;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(28,26,21,.28);opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity .14s,transform .14s}
+.term-pop[data-open="1"]{opacity:1;transform:none}
+.tp-title{font-weight:700;margin-bottom:6px;color:#ffd9a0}
+.tp-row{display:grid;grid-template-columns:34px 1fr;gap:8px;margin-top:4px}
+.tp-k{color:#a89984;font-weight:600}
+footer{border-top:1px solid var(--r-line);padding:26px 0 46px;color:var(--r-muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Socratopia · 事故调查 <small>INCIDENT REVIEW</small></div>
+  <nav class="nav">
+    <a href="#conclusion">结论</a><a href="#timeline">时间线</a><a href="#evidence">证据</a><a href="#mechanism">机制分解</a><a href="#rebuild">逐轮重建</a><a href="#assumptions">假设裂痕</a><a href="#fixes">修复建议</a><a href="#glossary">术语表</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">2026-11-30 · 课堂回讲事故</div>
+  <h1>导师为什么「返回去讲」：概念队列死锁 与 页锚点回落 的互斥逻辑链</h1>
+  <p class="sub">11:56 课堂（教材《LLM 应用工程 原文全文汇编》，会话 <code>EFkmW98oMOfbDx</code>）：导师从 <code>else</code> 一路讲到 8.6 用户自定义异常（第 92–95 页），14:29 突然回讲第 88 页的 <code>with</code>／<code>f.read()</code>，随后连续三轮讲第 88–89 页的 read / write / tell&amp;seek，学员两次抗议。本报告回答一个问题：<b>究竟是哪条逻辑链互斥，导致它返回去讲下去了。</b></p>
+  <div class="meta-row">
+    <span>教材 <b>KUnc</b>（365 页）</span>
+    <span>已加载窗口 <b>第 88–95 页</b>（全场未变）</span>
+    <span>对话 <b>26 条 / 13 轮</b>（11:56–14:33）</span>
+    <span>当前概念 <b>282_一次性读取全部文件行</b>（13 轮未变）</span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============================================================ -->
+<section id="conclusion">
+  <div class="sec-head"><span class="sec-num">§1</span><h2>结论：两条各自自洽的规则链，在同一轮提示词里给出互斥的「当前真相」，且没有仲裁者</h2></div>
+
+  <p class="lede">不是模型「幻觉」，也不是某一个 bug。是<b>概念链</b>与<b>页码链</b>各自按设计运转、各自给出互相排斥的指令，而框架把它们并列塞进同一轮提示词，让模型每轮自己选边。对话有动量时模型跟着对话走（讲异常章）；14:29 异常章讲完、动量耗尽的那一刻，模型服从了唯一还在发号施令的东西——被锁死在第 89 页概念上的概念游标，于是「返回去讲」。</p>
+
+  <div class="chain">
+    <div class="chain-lane">
+      <div class="lane-name">概念链<br><span style="font-weight:400;color:var(--muted);font-size:12px">kb-progress</span></div>
+      <div class="lane-steps">
+        <div class="step"><b>每轮定位当前概念</b><span class="src">initialQueueIndex → 永远先信 activeConceptId（kb-progress.js:441）</span></div>
+        <span class="arr">→</span>
+        <div class="step"><b>框架宣布唯一知识点</b><span class="src">「一次性读取全部文件行」（p.89）+ 本卡要点/示例</span></div>
+        <span class="arr">→</span>
+        <div class="step lock"><b>检查必须字面点名才算数</b><span class="src">checkEvidence：收尾问句含概念标题才计数（kb-progress.js:1302）</span></div>
+        <span class="arr">→</span>
+        <div class="step lock"><b>13 轮全部 question_concept_unbound</b><span class="src">checkCount 恒 0 → 两问上限永不触发 → 队列永恒冻结在 282</span></div>
+      </div>
+    </div>
+    <div class="chain-lane">
+      <div class="lane-name">页码链<br><span style="font-weight:400;color:var(--muted);font-size:12px">l2-window</span></div>
+      <div class="lane-steps">
+        <div class="step"><b>快照锚点 = 窗口起点 88</b><span class="src">cachedReadingSnapshot 只带 loadedRange，page=startPage（l2-window.js:381）</span></div>
+        <span class="arr">→</span>
+        <div class="step"><b>页记忆单向推进</b><span class="src">memory.lastPage = 导师最近引用的最大页（95→92→…）</span></div>
+        <span class="arr">→</span>
+        <div class="step"><b>锚点 +1 = 本轮窗口</b><span class="src">窗口外页面折叠 + 禁引（OUT_OF_WINDOW_NOTE_ANCHORED）</span></div>
+        <span class="arr">→</span>
+        <div class="step lock"><b>模型一引用第 88 页</b><span class="src">memory.lastPage=88 → 锚点「合法」回落 max(88,88)=88 → 窗口注入 88-89 原文</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="clash">
+    <b>互斥点（每一轮都存在于框架里）：</b>概念链说「唯一知识点 = 一次性读取全部文件行（第 89 页），收尾必须点名它」；页码链同时说「当前页锚点第 92–95 页；第 88–91 页在本轮窗口之外，不要引用、不要提前讲」。<b>教这个概念就必须碰第 88–89 页，碰第 88–89 页就违反窗口纪律</b>——两条指令不可能同时遵守，而负责化解这个冲突的越界退回分支（outOfBoundsCard）因为第 89 页落在已加载窗口 88–95 内，永远不触发（l2-window.js:823–837）。
+  </div>
+
+  <h3>三对互斥，按因果排序</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>互斥对</th><th>各自的「道理」</th><th>撞在一起的后果</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono">A</td>
+        <td><b>字面点名才计检查</b>（checkEvidence）<br>×<br><b>导师按章节流提问</b>（f.close / finally / ValueError / MyError…）</td>
+        <td>防止导师随口一句「懂了吗？」就推进队列（2026-09-13 事故的教训）</td>
+        <td>13/13 轮 question_concept_unbound → checkCount 恒 0 → 唯一解锁器（两问上限）永不触发 → 队列死锁在 p.89 概念，<b>跨两场课</b></td>
+      </tr>
+      <tr>
+        <td class="mono">B</td>
+        <td><b>唯一知识点 = p.89 概念</b>（概念游标）<br>×<br><b>锚点 92–95、88–91 禁引</b>（页锚点）</td>
+        <td>前者防跳讲漏讲；后者防一轮跨多页漂移（2026-11-15 事故的教训）</td>
+        <td>框架每轮自相矛盾；模型在对话动量耗尽后服从概念游标 → 回讲 p.88</td>
+      </tr>
+      <tr>
+        <td class="mono">C</td>
+        <td><b>页记忆只认引用页码</b>（防锚点卡死重讲）<br>×<br><b>锚点不许跑出已加载窗口</b>（防快进，基线恒为窗口起点 88）</td>
+        <td>前者是 2026-11-15「连讲五遍 p.54」事故的修复；后者是「宁可慢，绝不快进」</td>
+        <td>模型引用一次第 88 页，锚点立刻被「合法化」到 88（max(88,88)，不违反任何规则），窗口注入 88-89 原文，框架宣布「本轮从第 88 页继续」——<b>回退被系统追认并自我延续三轮</b></td>
+      </tr>
+    </tbody>
+  </table></div>
+
+  <div class="card bad">
+    <h4>一句话版</h4>
+    <p>概念队列被「收尾问句必须字面点名概念标题」的规则锁死在 p.89 概念 282 上（13 轮无一例外），页锚点被「快照锚点 = 窗口起点 88 + 页记忆只认引用页码」的规则允许随模型自己的引用自由回落；异常章讲完的那一轮，框架里「教 p.89 概念」与「不许碰 p.88-89」两条互斥指令同时存在且无仲裁，模型服从了概念游标——它一说出「第 88 页」，页记忆立刻把锚点拖到 88，系统开始名正言顺地命令它继续讲 88-89。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="timeline">
+  <div class="sec-head"><span class="sec-num">§2</span><h2>学习者视角：事故是怎么被看见的</h2></div>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>时刻</th><th>内容</th><th>引用页</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">11:57</td><td>开课时接上线头：从 <code>else</code> 讲起（上节课在异常处理讲到一半时收课）</td><td class="mono">—</td><td>锚点 88/89，但导师按对话动量讲 p.92 内容</td></tr>
+      <tr><td class="mono">12:23–13:36</td><td>else → finally → finally 吞异常 → raise → 异常链（8.4–8.5）</td><td class="mono">95</td><td>12:24 唯一一次记账成功：lastTaughtPage 89→95</td></tr>
+      <tr><td class="mono">14:24–14:27</td><td>8.6 用户自定义异常、纠正「只有 SystemExit…」的过度断言、ValueError 设计问题</td><td class="mono">92</td><td>对话动量仍在异常章</td></tr>
+      <tr class="pivot"><td class="mono">14:29</td><td>答完 NetworkError 判断后总结 8.6，<b>然后话锋一转：「同一套逻辑在教材里还有一处呼应。第 88 页讲文件对象时…」</b>，问起 <code>with open('workfile')</code></td><td class="mono">88</td><td><b>回讲起点</b>：异常章动量耗尽，服从概念游标（282 = p.89 文件读取）</td></tr>
+      <tr><td class="mono">14:30</td><td>学员抗议：「为什么回去讲 88 页？我们不继续看前面内容吗」</td><td class="mono">—</td><td></td></tr>
+      <tr class="hl"><td class="mono">14:30</td><td>导师辩解「没有把进度拽回去」，随即说「第 88 页里确实有一块上次一带而过，就是 <code>f.read()</code> 本身…现在把这一块补齐」，开讲 read</td><td class="mono">88</td><td>锚点已被页记忆拖到 88，窗口注入 88-89 原文，框架命令「从第 88 页继续」</td></tr>
+      <tr class="hl"><td class="mono">14:33</td><td>讲 <code>f.write</code>（p.89，正是概念 283 的内容）</td><td class="mono">89</td><td>沿可见队列 [282,283,284] 逐卡讲</td></tr>
+      <tr class="hl"><td class="mono">14:33</td><td>学员：「这次是真的倒回去了」；导师认错，接着讲 <code>tell/seek</code>（p.89，概念 284）</td><td class="mono">88, 89</td><td>认错但不停——框架仍指着 89</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="card warn">
+    <h4>加重伤害的背景：这已经是这段内容第三次出现</h4>
+    <p>当天上午早些时候的上一场课（会话 <code>L3QgBMm5gMJQBfWe</code>）已经学过 readline / read / write / seek，模型自己写的课堂笔记（progress.md）白纸黑字：「文件读写三卡判断全部准确：<code>readline()</code> 遇空行返回 <code>'\n'</code>…<code>list(f)</code> 后 <code>for line in f</code> 无内容…文本模式 <code>seek(f.tell())</code> 合法」。<b>学习者已经证明掌握了概念 282–284，但机器层一分账都没记上</b>（见 §4-L1），所以本场课框架还在把这三张卡当成「当前任务」往回拽。学员的恼火（「这次是真的倒回去了」）完全合理。</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="evidence">
+  <div class="sec-head"><span class="sec-num">§3</span><h2>证据快照</h2></div>
+
+  <h3>3.1 权威状态（reading-state-v2，本场 38 个代际全部一致）</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>字段</th><th>03:57（开场）</th><th>04:24（唯一一次记账）</th><th>06:33（事故后，至今）</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">loadedRange</td><td class="mono">88–95</td><td class="mono">88–95</td><td class="mono">88–95</td></tr>
+      <tr><td class="mono">lastTaughtPage / taughtCursor.startPage</td><td class="mono">89</td><td class="mono">95（validated_kb_marker）</td><td class="mono">95</td></tr>
+      <tr><td class="mono">activeConceptId</td><td class="mono">282_一次性读取全部文件行</td><td class="mono">282_一次性读取全部文件行</td><td class="mono">282_一次性读取全部文件行</td></tr>
+      <tr><td class="mono">textbook_index.currentPage</td><td class="mono">89</td><td class="mono">95</td><td class="mono">95</td></tr>
+    </tbody>
+  </table></div>
+  <p>概念 282 的卡片元数据：<code>source_pages: [89, 89]</code>，标题「一次性读取全部文件行」，自测题「怎样把文件中的所有行读取到列表中？」。队列顺序：280/281（p.88 逐行读）→ <b>282（p.89）</b> → 283 写入（p.89）→ 284 tell&amp;seek（p.89）→ 285/286（json）→ 287 起才是异常概念——<b>异常章在队列里排在 282 之后，队列过不去 282，异常概念永远轮不到「当前」</b>。</p>
+
+  <h3>3.2 逐轮判定日志（logs/turn-verdict.jsonl，本场 13 轮全量）</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>轮</th><th>时间 (UTC)</th><th>concept</th><th>issues</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">T1</td><td class="mono">03:57:16</td><td class="mono">282_一次性读取全部文件行</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr><td class="mono">T2</td><td class="mono">04:24:00</td><td class="mono">282…</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr><td class="mono">T3</td><td class="mono">04:38:00</td><td class="mono">282…</td><td class="mono">question_concept_unbound</td></tr>
+      <tr><td class="mono">T4</td><td class="mono">05:02:54</td><td class="mono">282…</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr><td class="mono">T5</td><td class="mono">05:17:15</td><td class="mono">282…</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr><td class="mono">T6</td><td class="mono">05:36:47</td><td class="mono">282…</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr><td class="mono">T7</td><td class="mono">06:24:36</td><td class="mono">282…</td><td class="mono">question_concept_unbound</td></tr>
+      <tr><td class="mono">T8</td><td class="mono">06:26:20</td><td class="mono">282…</td><td class="mono">no_closing_question</td></tr>
+      <tr><td class="mono">T9</td><td class="mono">06:27:10</td><td class="mono">282…</td><td class="mono">question_concept_unbound, multi_question</td></tr>
+      <tr class="pivot"><td class="mono">T10</td><td class="mono">06:30:03</td><td class="mono">282…</td><td class="mono">question_concept_unbound</td></tr>
+      <tr class="hl"><td class="mono">T11</td><td class="mono">06:31:00</td><td class="mono">282…</td><td class="mono">question_concept_unbound</td></tr>
+      <tr class="hl"><td class="mono">T12</td><td class="mono">06:33:11</td><td class="mono">282…</td><td class="mono">no_closing_question, multi_question</td></tr>
+      <tr class="hl"><td class="mono">T13</td><td class="mono">06:33:29</td><td class="mono">282…</td><td class="mono">question_concept_unbound, dash_over_limit</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>13 轮，概念栏没有一个变过，没有一轮的收尾问句绑得上概念。</b></p>
+
+  <h3>3.3 记账拒绝日志（logs/kb-progress-rejections.jsonl，本场全量）</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>数量</th><th>reason</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">12 / 13 轮</td><td class="mono">missing_marker</td><td>导师回复末尾根本没写 kbProgress 隐藏标记 → 不记账，lastTaughtPage 原地不动</td></tr>
+      <tr><td class="mono">1 / 13 轮（T13，06:33:29）</td><td class="mono">non_contiguous_completion</td><td>唯一一次写了 marker（讲完 tell&amp;seek 后试图补记完成），因完成列表不按队列顺序连续而被拒——<b>自救通道被堵死</b></td></tr>
+      <tr><td class="mono">（对照）T2，04:24:00</td><td class="mono">validated_kb_marker</td><td>唯一一次记账成功：宣称教到 p.95（当时实际在讲 finally），lastTaughtPage 89→95</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>3.4 progress.md：模型自己的「两层真相」自白</h3>
+  <div class="quote">
+    文件读写三卡判断全部准确：<code>readline()</code> 遇空行返回 <code>'\n'</code>、<code>''</code> 为末尾；<code>list(f)</code> 后 <code>for line in f</code> 无内容（游标停在末尾）；文本模式 <code>seek(f.tell())</code> 合法。……未讲：<code>else</code>、<code>finally</code>、<code>raise</code>、用户自定义异常、<code>with</code> 在异常中的补充。下次从 <code>else</code> 与 <code>finally</code> 接起。
+    <span class="who">progress.md · 2026-11-30 课节总结（上一场课，会话 L3QgBMm5gMJQBfWe）· 课节跨度 p.32-89</span>
+  </div>
+  <p>叙事层（progress.md）认定 282–284 已掌握、下节课从 else 接起；机器层（progress_state.json）的当前概念仍是 282、且 282 从未计过一次有效检查。<b>导师本场正是按 progress.md 的约定从 else 开讲的——它执行了叙事层的真相，被机器层的真相拽了回去。</b></p>
+</section>
+
+<!-- ============================================================ -->
+<section id="mechanism">
+  <div class="sec-head"><span class="sec-num">§4</span><h2>机制分解：四个环节环环相扣</h2></div>
+
+  <h3>L1 · 死锁：检查计数永远为零（kb-progress.js:1277–1349）</h3>
+  <p>概念检查计数器 <code>checkEvidence</code> 要求三件事同时成立：回复以检查问句收尾、问句尾部<b>字面包含</b>概念 id / 卡片 id / 标题、学员给了实质回答。苏格拉底式追问几乎从不把「一次性读取全部文件行」这种标题字面塞进问句——本场 13 个收尾问题（f.close 会怎样、异常还在不在、ValueError 还是 NameError、MyError 能跑吗…）无一包含它。于是 <code>checkCount</code> 恒为 0。</p>
+  <p>队列唯一的自我解锁器是<b>两问上限</b>（kb-progress.js:590–602）：<code>checkCount &gt;= 2</code> 时强制推进到下一张卡。但它依赖 L1 的计数——计数为零，解锁器本身就是死的。<b>死锁形成，且没有任何超时、没有「连续 N 轮脱钩就放弃这张卡」的兜底。</b></p>
+
+  <h3>L2 · 分裂：每轮框架都并列两条互斥指令（l2-window.js:958–1023）</h3>
+  <p>队列冻结意味着每轮的可见队列恒为 [282, 283, 284]（三张 p.89 文件卡），框架第一行恒为「唯一知识点：一次性读取全部文件行」，并附本卡要点、示例和指定的收尾问句。与此同时，页码链按对话实际走向把锚点放在 92–95，并宣布第 88–91 页「本轮窗口之外：本轮不引用、不要提前讲」。<b>教 282 就必须碰 p.88-89；碰 p.88-89 就违反窗口纪律。</b></p>
+  <p>本有一个化解分支：游标卡「落在学习者够不着的地方」时退回游标卡自测题（l2-window.js:823–837）。但「够不着」的判定是卡的页不在 <code>allowed</code> 里，而 <code>allowed</code> = 锚点 ∪ 锚点+1 ∪ <b>整个已加载跨度 88–95</b>——p.89 永远在里面，退回永不触发。设计假设了「游标卡 ≈ 锚点页」同步前进，只防了「卡在未来」，没防「卡在过去」。</p>
+
+  <h3>L3 · 引爆：动量耗尽时模型选边（T10，14:29）</h3>
+  <p>T1–T9 模型一直跟着对话动量走（讲异常章），代价是每轮都顶着 question_concept_unbound。T10 回答完 NetworkError 判断后，异常章（8.1–8.6）全部讲完，对话自身没有下一个问题可接。框架里唯一还带着「接下来该干什么」语义的指令，就是那张冻结的概念卡——于是模型说「同一套逻辑在教材里还有一处呼应。第 88 页…」，转向了 282 的内容邻域（with / read，Python 官方教程是它背得滚瓜烂熟的公开文本，不需要窗口原文也讲得出）。</p>
+
+  <h3>L4 · 追认：页记忆把回退合法化（l2-window.js:258–272, 757–764）</h3>
+  <p>页记忆是 2026-11-15「连讲五遍 p.54」事故的修复：锚点 = max(状态页, 导师上一轮引用的页)，防止状态滞后导致原地重讲。但快照桥提供给锚点基线的 <code>page</code> 是 <b>loadedRange.startPage（88，全场恒定）</b>，已验证的 <code>lastTaughtPage=95</code> 根本不参与 queue 路径的锚点公式。于是 T10 一引用「第 88 页」，T11 的锚点就变成 max(88, 88) = 88——<b>每一步都符合规则，没有任何一条「锚点不许倒退」被违反，因为基线从来就是 88</b>。窗口随之变成 88+89，88-89 页原文被真实注入，框架宣布「当前页锚点：第 88 页…本轮从第 88 页继续」。从这一刻起，回讲不再是模型违规，而是系统在下令。T11 讲 read（p.88）、T12 讲 write（p.89，概念 283）、T13 讲 tell&amp;seek（p.89，概念 284）——模型在忠实地逐个执行可见队列。</p>
+
+  <div class="card">
+    <h4>闭环图</h4>
+    <pre class="code">队列冻结(282, p.89) ──每轮──→ 框架：唯一知识点=p.89概念 × 锚点=92~95, 88-89禁引
+      ▲                                    │（无仲裁，模型选边）
+      │                                    ▼
+ 收尾问句不含标题 ←──── 模型跟对话动量讲异常章（T1–T9）
+      │                                    │
+ checkCount 恒 0                           ▼ 异常章讲完，动量耗尽（T10）
+      │                             模型服从概念游标 → 引用「第 88 页」
+      │                                    │
+      └────────── 锚点回落 88（页记忆合法化）←──┘
+                       │
+                       ▼
+        窗口=88+89，注入原文，框架：「本轮从第 88 页继续」（T11–T13）
+                       │
+                       ▼
+        讲 read/write/tell&seek，但收尾问句仍不含标题
+        → 检查仍不计数 → 队列仍冻在 282 → 闭环</pre>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="rebuild">
+  <div class="sec-head"><span class="sec-num">§5</span><h2>逐轮锚点重建</h2></div>
+  <p>按代码路径重算每轮锚点（快照 TTL 30 分钟；快照存在时锚点基线=88，否则回退 page-anchor 磁盘多源取最小）。与观察到的教学行为逐轮吻合。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>轮</th><th>时刻 (CST)</th><th>快照</th><th>锚点基线</th><th>memory.lastPage</th><th>本轮锚点</th><th>窗口</th><th>模型实际讲了什么</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">T1</td><td class="mono">11:57</td><td class="mono">无（首轮）</td><td class="mono">89（磁盘最小）</td><td class="mono">0</td><td class="mono">89</td><td class="mono">89+90</td><td>else（p.92 内容，凭参数知识 + 对话约定）</td></tr>
+      <tr><td class="mono">T2</td><td class="mono">12:23</td><td class="mono">在（27 分钟前写）</td><td class="mono">88</td><td class="mono">0</td><td class="mono">88</td><td class="mono">88+89</td><td>f.close → NameError，开讲 finally（p.93）</td></tr>
+      <tr><td class="mono">T3</td><td class="mono">12:37</td><td class="mono">在</td><td class="mono">88</td><td class="mono">0</td><td class="mono">88</td><td class="mono">88+89</td><td>finally 重抛规则（p.93）</td></tr>
+      <tr><td class="mono">T4</td><td class="mono">13:02</td><td class="mono">在</td><td class="mono">88</td><td class="mono">0</td><td class="mono">88</td><td class="mono">88+89</td><td>finally 吞异常 + bool_return，引用 p.95</td></tr>
+      <tr><td class="mono">T5</td><td class="mono">13:17</td><td class="mono">在</td><td class="mono">88</td><td class="mono">95</td><td class="mono">95</td><td class="mono">95(+96)</td><td>divide 例 + 8.4 raise</td></tr>
+      <tr><td class="mono">T6</td><td class="mono">13:36</td><td class="mono">在</td><td class="mono">88</td><td class="mono">95</td><td class="mono">95</td><td class="mono">95(+96)</td><td>8.5 异常链 from exc / from None</td></tr>
+      <tr><td class="mono">T7</td><td class="mono">14:24</td><td class="mono"><b>过期</b>（48 分钟空档）</td><td class="mono">95（磁盘最小）</td><td class="mono">95</td><td class="mono">95</td><td class="mono">95(+96)</td><td>MyError/BaseException，引用 p.92</td></tr>
+      <tr><td class="mono">T8</td><td class="mono">14:26</td><td class="mono">在</td><td class="mono">88</td><td class="mono">92</td><td class="mono">92</td><td class="mono">92+93</td><td>纠正「只有 SystemExit…」过度断言</td></tr>
+      <tr><td class="mono">T9</td><td class="mono">14:27</td><td class="mono">在</td><td class="mono">88</td><td class="mono">92</td><td class="mono">92</td><td class="mono">92+93</td><td>ValueError 设计问题澄清</td></tr>
+      <tr class="pivot"><td class="mono">T10</td><td class="mono">14:29</td><td class="mono">在</td><td class="mono">88</td><td class="mono">92</td><td class="mono">92</td><td class="mono">92+93</td><td><b>总结 8.6 后转向：「第 88 页…with…」</b>（服从概念游标，违反窗口纪律）</td></tr>
+      <tr class="hl"><td class="mono">T11</td><td class="mono">14:30</td><td class="mono">在</td><td class="mono">88</td><td class="mono">88</td><td class="mono">88</td><td class="mono">88+89</td><td>辩解 + 开讲 f.read（p.88 原文已在窗口内）</td></tr>
+      <tr class="hl"><td class="mono">T12</td><td class="mono">14:33</td><td class="mono">在</td><td class="mono">88</td><td class="mono">88</td><td class="mono">88</td><td class="mono">88+89</td><td>f.write（p.89 = 概念 283）</td></tr>
+      <tr class="hl"><td class="mono">T13</td><td class="mono">14:33</td><td class="mono">在</td><td class="mono">88</td><td class="mono">89</td><td class="mono">89</td><td class="mono">89+90</td><td>tell/seek（p.89 = 概念 284）；补记完成被拒</td></tr>
+    </tbody>
+  </table></div>
+  <p>注意 T5–T9 与 T11–T13 的对称性：锚点在 95 时模型讲 p.92-94（窗口外），锚点在 88 时模型讲 p.88-89（窗口内）——<b>锚点全程几乎没描述过导师真正在讲哪一页</b>，它只是在 T10 之后偶然与概念游标「会师」在了 88-89，会师的结果就是回讲。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="assumptions">
+  <div class="sec-head"><span class="sec-num">§6</span><h2>设计假设的裂痕：每条链都假设对方会同步</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>假设</th><th>谁做的</th><th>本场如何被违反</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>「导师会在收尾问句里点名概念，队列会跟着页面前进」</td>
+        <td>kb-progress（checkEvidence / 两问上限）</td>
+        <td>导师按教材章节流走，13 轮从不点名；队列永远跟不上，也没有任何不依赖点名的兜底推进</td>
+      </tr>
+      <tr>
+        <td>「游标卡与锚点页相邻，卡只可能在未来（越界退回只查 allowed）」</td>
+        <td>l2-window（outOfBoundsCard）</td>
+        <td>卡可以在<b>过去</b>：282(p.89) 落后锚点(92~95) 三页以上，但因落在 loadedRange 内永不触发退回，互斥指令每轮并列</td>
+      </tr>
+      <tr>
+        <td>「窗口起点就是学习者的位置基线」</td>
+        <td>阅读快照桥（page = loadedRange.startPage）</td>
+        <td>学习者真正「在」哪一页由对话决定（92~95）；把起点当基线使锚点天然偏低，给回落留出了合法通道</td>
+      </tr>
+      <tr>
+        <td>「页记忆只用来防重讲，不会成为回退通道」</td>
+        <td>l2-window（memory.lastPage）</td>
+        <td>模型引用一次旧页码，memory 立刻把锚点拖回去——防重讲的棘轮反过来成了追认回退的棘轮</td>
+      </tr>
+      <tr>
+        <td>「模型会写 kbProgress marker，硬状态会逐轮变准」</td>
+        <td>commitAssistantProgress</td>
+        <td>12/13 轮 missing_marker；lastTaughtPage 停在 95 纯属 T2 一次偶然记账。硬状态越不准，软信号（页记忆）权重越大</td>
+      </tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="fixes">
+  <div class="sec-head"><span class="sec-num">§7</span><h2>修复建议（按优先级）</h2></div>
+  <ol class="fix">
+    <li>
+      <h4>给队列加「不依赖点名」的脱钩推进（kb-progress.js）</h4>
+      <p>连续 N 轮（建议 N=3）<code>question_concept_unbound</code> 且 <code>lastTaughtPage</code>/锚点已越过当前卡末页时，把游标推进到与锚点页相交的第一张卡（跳过式推进，写日志、写 progress.md 注记）。两问上限管「讲透了该走」，它管「根本没在讲这张卡」。这是直接砍断死锁的一环，改动集中在 prepareProgressContext 的 checkCount 分支附近。</p>
+    </li>
+    <li>
+      <h4>框架遇到「概念滞后于锚点」时降级，而不是并列互斥指令（l2-window.js）</h4>
+      <p>outOfBoundsCard 的判定从 <code>allowed</code> 收紧到 <code>forward</code>（锚点 ∪ 锚点+1）：游标卡首页 &lt; 锚点页 − 1 时视为「滞后卡」，本轮不钉概念、按 page-only 模式出框架（只讲锚点页，不点名概念），并在框架里写一句「概念队列落后于页码，本轮只按页推进」。把「二选一」从模型手里收回到代码里。</p>
+    </li>
+    <li>
+      <h4>快照桥携带 lastTaughtPage，锚点设硬下限（kb-progress.js cacheReadingSnapshot + l2-window.js resolveTurnAnchor）</h4>
+      <p>缓存内容从 <code>{startPage, endPage}</code> 扩为 <code>{startPage, endPage, lastTaughtPage}</code>；queue 路径锚点下限取 <code>min(lastTaughtPage, loadedEnd)</code>，页记忆只允许把锚点往上推、不允许穿过这个下限（学习者显式翻页除外）。防重讲的初衷保留，回退通道关死。</p>
+    </li>
+    <li>
+      <h4>给模型一条合法的「补记跳过」通道（validateProgressMarker）</h4>
+      <p>non_contiguous_completion 目前把自救也拒之门外（T13 实况）。可以允许一种显式的跳过标记：声明连续区间 282–286「已在此前课节讲过」并附依据（例如 progress.md 已有记录），校验通过后整体推进游标——把叙事层与机器层的对账做成正式动作，而不是让模型在 marker 里挤牙膏。</p>
+    </li>
+    <li>
+      <h4>收尾问句绑定从「字面包含」放宽为「框架指定问句即绑定」</h4>
+      <p>框架每轮已经把概念名嵌进指定问句（「关于「一次性读取全部文件行」，…」）。模型不照问时，当前语义是「这轮白讲」。可以增加一个中间态：收尾问句与指定问句的语义主语一致（简单实现：问句落在当前卡的页码邻域且不含其它卡标题）也算绑定；绑不上仍按 P1 的脱钩计数处理。字面绑定继续作为最强证据保留。</p>
+    </li>
+    <li>
+      <h4>顺带观察：missing_marker 12/13 需要单独立案</h4>
+      <p>本场硬状态几乎不前进，根源之一是模型几乎从不写 marker（T2 那一次是例外）。这与本次事故互为放大器（硬状态准了 P3 才有意义）。建议单独查 marker 指令在提示词里的位置/措辞，不属于本事故的互斥链，不在这里展开。</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<section id="glossary">
+  <div class="sec-head"><span class="sec-num">§8</span><h2>术语表</h2></div>
+  <div id="glossary-table"></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  数据来源：会话 <code>EFkmW98oMOfbDx-YYdkXx.json</code> · reading-state-v2 代际 938–975 · <code>logs/turn-verdict.jsonl</code> · <code>logs/kb-progress-rejections.jsonl</code> · <code>progress_state.json</code> · <code>progress.md</code> · 代码：<code>resources/server/lib/progress/kb-progress.js</code> · <code>resources/server/lib/adaptive/l2-window.js</code> · <code>resources/server/lib/adaptive/page-anchor.js</code> · <code>resources/server/lib/reading/auto-advance.js</code>。证据快照复制于 <code>tmp/classroom-incident/</code>。
+</div></footer>
+
+<script>
+(function(){
+  var GLOSSARY = {
+    '概念队列': ['教材知识库把全书切成的概念卡按固定顺序排成的队列（…280→281→282→283→284→…→287 异常…）。', 'initialQueueIndex 每轮从中定位「当前概念」，可见队列 = 当前卡 + 紧邻两张。', '队列卡住时，框架每轮都把同一张卡当成唯一知识点，把导师往回拽。'],
+    '概念游标': ['进度状态里的 activeConceptId，机器认定的「当前该教哪张卡」。', 'marker 校验只认与它匹配的记录；本场 13 轮恒为 282_一次性读取全部文件行。', '它落后于实际教学页时，框架出现「概念在过去、页码在未来」的分裂指令。'],
+    '概念检查': ['判定一张卡讲没讲完的计数器：收尾问句字面包含概念 id/标题，且学员实质作答，才计一次（checkEvidence）。', 'recordConceptCheck 每轮调用；计满 2 次触发两问上限推进队列。', '字面绑定不满足时计数恒为 0，队列永久冻结——本次事故的死锁源头。'],
+    '两问上限': ['队列的防原地打转解锁器：同一概念检查满 2 轮就强制推进到下一张卡（TWO_CHECK_LIMIT_REACHED）。', 'kb-progress.js:590-602 每轮检查 checkCount>=2。', '它依赖概念检查计数，计数依赖点名——死锁时解锁器一起失效。'],
+    '收尾问句': ['导师回复的最后一句，按规定必须是本轮唯一的检查问题，且要点名概念。', 'finalQuestionTail 提取它来判定与概念的绑定。', '多问（multi_question）或不点名都会让本轮检查作废：本场 13 轮全部 question_concept_unbound。'],
+    'L2 窗口': ['每轮真正进入模型上下文的教材切片：锚点页 + 下一页（≤2 页 / ≤6000 字符）。', 'l2-window.buildTurn 组装；窗口外页面被折叠成「不引用、不要提前讲」说明。', '窗口落回 88-89 时，88-89 原文被注入提示词，导师名正言顺地重讲。'],
+    '页锚点': ['框架认定的「学习者此刻在第几页」，决定窗口位置与必引页。', 'page-anchor 多源取最小（宁旧勿新）；l2-window 再叠加页记忆推进。', '锚点回落时整个窗口跟着回退：本次从 92-95 回到 88-89。'],
+    '页记忆': ['从对话历史里导师引用过的页码推出的软信号：lastPage = 最近一条引用页码的回复里的最大页（historyPageMemory）。', '每轮把锚点向前推（memory.lastPage > anchorPage 时覆盖）。', '看似单向棘轮，但基线只有 88，所以模型引用一次旧页码，棘轮就「合法」回落。'],
+    '阅读快照桥': ['上一轮 kb-progress 留给下一轮 l2-window 的权威窗口缓存（__READING_SNAPSHOT_CACHE__），30 分钟过期。', '写入 {startPage, endPage}；l2-window 把 startPage 当作锚点页。', '锚点 = 窗口起点（88 恒定）；已教到 95 的硬信息不进锚点公式，这是回落合法化的关键一环。'],
+    'loadedRange': ['学习者当前已加载的连续页跨度，本场恒为 88-95。', '既是锚点跨度，也是「允许引用页」的并集来源。', '整个跨度参与 allowed，导致「卡在窗口内的旧概念」永远不算越界，退回分支不触发。'],
+    'lastTaughtPage': ['进度状态里「已验证教到第几页」的硬记录，只在 marker 校验通过时更新。', 'page-anchor 的多源取最小会读它；queue 路径的锚点公式不看它。', '本场 12:24 起恒为 95，却挡不住锚点回到 88——硬记录没有接到该管的地方。'],
+    '越界退回': ['游标卡落在学习者够不着的地方时，改用游标卡自己的自测题（outOfBoundsCard）。', '判定 = 卡的页不在 allowed（含整个 loadedRange）里。', '旧概念卡 p.89 总在 88-95 内 → 永不触发 → 互斥指令每轮并列。'],
+    '可见队列': ['提示词里给模型看的概念卡队列：当前卡 + 紧邻两张（windowCards=3）。', '框架「唯一知识点」取第一张，收尾问句也从第一张出。', '本场恒为 [282,283,284]（p.89 文件读写三卡）；异常概念排在更后，永远轮不到。'],
+    '必引页': ['框架要求逐字引用的页（mustCite），导师的原文引用必须出自它。', '由锚点与窗口决定，写进「必引页：第 N 页」那行。', '与「唯一知识点」所在页不一致时，模型两条指令只能服从一条——互斥的具象化。'],
+    'kbProgress 标记': ['导师回复末尾应追加的隐藏进度标记，服务端凭它记教学账。', 'commitAssistantProgress 校验并提交；缺了就是 missing_marker。', '本场 12/13 轮没写 → 硬状态几乎不前进，软信号（页记忆）权重被动放大。'],
+    'non_contiguous_completion': ['完成概念必须按队列顺序连续；跳张/乱序完成会被 marker 校验拒绝。', 'validateProgressMarker 的连续性校验。', 'T13 模型讲完 tell&seek 试图补记完成被拒——模型的自救通道被堵死。'],
+    'turn-verdict': ['每轮的判定日志（logs/turn-verdict.jsonl）：concept、issues、是否降级。', '只观察不干预（TURN_STATE_V3 开关未开）。', '本场 13 行 concept 全部是 282 且全部 question_concept_unbound——死锁的直接物证。'],
+    'progress.md': ['模型自己写的课堂笔记：当前页码 + 每节课的总结与「下次从哪接」。', 'page-anchor 最低可信度兜底；课节跨度可提供 classEndPage。', '它认定 282-284 已掌握，机器层却没记账——叙事层与机器层真相分裂的物证。'],
+    'initialQueueIndex': ['每轮定位「当前概念」的函数，第一优先级是 state.activeConceptId。', '只要该概念与 loadedRange 相交就永远返回它（kb-progress.js:441-444）。', '页码信号（lastTaughtPage=95）排在它后面：页面前进带不动概念游标。'],
+    '快照 TTL': ['阅读快照缓存 30 分钟过期，过期后回退 page-anchor 的磁盘多源取最小。', '正常教学节奏下每轮都会续写，只有长停顿才过期。', 'T7（14:24，空档 48 分钟）走了一次磁盘回退；本身无害，但说明锚点有两个来源、行为不连续。']
+  };
+
+  var pop = document.createElement('div');
+  pop.className = 'term-pop';
+  pop.setAttribute('role', 'tooltip');
+  document.body.appendChild(pop);
+  var popOwner = null;
+
+  function showTerm(el){
+    var key = el.dataset.term;
+    var e = GLOSSARY[key];
+    if(!e) return;
+    pop.innerHTML = '<div class="tp-title">' + key + '</div>' +
+      '<div class="tp-row"><span class="tp-k">背景</span><span>' + e[0] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">可做</span><span>' + e[1] + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">作用</span><span>' + e[2] + '</span></div>';
+    pop.dataset.open = '1';
+    var r = el.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(12, r.left + r.width/2 - pw/2), window.innerWidth - pw - 12);
+    var top = r.bottom + 8;
+    if(top + ph > window.innerHeight - 10) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(10, top) + 'px';
+    popOwner = el;
+    pop.id = 'term-pop-live';
+    el.setAttribute('aria-describedby', 'term-pop-live');
+  }
+  function hideTerm(){
+    pop.dataset.open = '0';
+    if(popOwner) popOwner.removeAttribute('aria-describedby');
+    popOwner = null;
+  }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t !== popOwner) showTerm(t);
+  });
+  document.addEventListener('mouseout', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t && t === popOwner) hideTerm();
+  });
+  document.addEventListener('focusin', function(e){
+    var t = e.target.closest && e.target.closest('.term');
+    if(t) showTerm(t);
+  });
+  document.addEventListener('focusout', hideTerm);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') hideTerm(); });
+  window.addEventListener('scroll', hideTerm, {passive:true});
+
+  (function renderGlossary(){
+    var rows = Object.keys(GLOSSARY).map(function(k){
+      var e = GLOSSARY[k];
+      return '<tr><td><b>' + k + '</b></td><td>' + e[0] + '</td><td>' + e[1] + '</td><td>' + e[2] + '</td></tr>';
+    }).join('');
+    document.getElementById('glossary-table').innerHTML =
+      '<div class="table-wrap"><table><thead><tr><th>术语</th><th>背景</th><th>可做</th><th>作用</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  })();
+
+  (function annotate(){
+    var keys = Object.keys(GLOSSARY).sort(function(a,b){ return b.length - a.length; });
+    var used = Object.create(null);
+    var root = document.querySelector('main');
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentElement;
+        if(!p) return NodeFilter.FILTER_REJECT;
+        if(p.closest('pre, code, script, style, .term, .no-annotate, .mono, .table-wrap, .tag, td')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){
+      var text = node.nodeValue, frag = document.createDocumentFragment(), guard = 0;
+      while(text && guard++ < 24){
+        var best = null, bestIdx = Infinity;
+        for(var i = 0; i < keys.length; i++){
+          var k = keys[i];
+          if(used[k]) continue;
+          var idx = text.indexOf(k);
+          if(idx >= 0 && idx < bestIdx){ bestIdx = idx; best = k; }
+        }
+        if(!best) break;
+        if(bestIdx > 0) frag.appendChild(document.createTextNode(text.slice(0, bestIdx)));
+        var span = document.createElement('span');
+        span.className = 'term';
+        span.tabIndex = 0;
+        span.dataset.term = best;
+        span.textContent = best;
+        frag.appendChild(span);
+        used[best] = true;
+        text = text.slice(bestIdx + best.length);
+      }
+      if(frag.childNodes.length){
+        if(text) frag.appendChild(document.createTextNode(text));
+        node.parentNode.replaceChild(frag, node);
+      }
+    });
+  })();
+})();
+</script>
+</body>
+</html>
