@@ -107,21 +107,17 @@ process.env.SOCRATOPIA_OPENAI_API_KEY = "CANARY_MUST_NOT_REACH_PDF_WORKER";
 3. **文档存在死链**：`docs/` 少量链接指向 `docs/collab/`、`agent-task-datasets/`、`资料/`、`角色/` 等未随快照保留的路径；`CLAUDE.md` 中的 `tools/build-collab-pack.js` 也不在本快照内。
 4. **前端无源码**：React 前端只以 `.next/static/chunks/` 编译产物存在，按要求未纳入，因此前端行为只能从文档与 `public/` 注入脚本推断。
 
-## 8. 推送到 GitHub（需人工复核后执行）
+## 8. 发布记录（2026-12-08）
 
-新仓库已在本地完成 `git init` 与首次提交，**未执行 push**。目标远端：`https://github.com/sun-niming/Socratopia.git`（覆盖其默认分支历史）。
+已发布到 `https://github.com/sun-niming/Socratopia.git`，默认分支 `main`，首提交 `0fc2b84`（516 文件 / 7.50 MB 检出体积 / 最大单文件 `main.js` 1.29 MB）。
+
+首次强推后，旧仓库仍有 110 个 LFS 对象（258.3 MB）留在远端并计入配额，另有 6 个旧分支和 2 个 tag 指向旧历史。按 GitHub 官方文档，LFS 对象无法单独删除，唯一自助方式是删除仓库后重建；因此当天将仓库**删除后同名重建**并重新推送。重建后仓库只保留 `main` 一个分支，无 tag、无 LFS 对象——用旧 OID 查询 LFS batch API 返回 `404 Object does not exist on the server`。代价是原仓库 3 个 star 归零；简介与 7 个 topics 已恢复。
 
 ```powershell
+# 重建后推送（已完成，留档）
 git remote add origin https://github.com/sun-niming/Socratopia.git
-git branch -M main
-git push -u --force origin main
+git push -u origin main
 ```
-
-注意：
-
-- `--force` 会用本次单次提交**替换远端历史**。执行前建议先留一份远端镜像备份：`git clone --mirror https://github.com/sun-niming/Socratopia.git Socratopia-backup.git`。
-- 旧仓库的 `agent-task-datasets` 大文件走 Git LFS；强推后旧 LFS 对象成为孤儿，可在 GitHub 设置里按需清理。
-- 若远端默认分支不是 `main`，先在 GitHub 仓库设置中切换默认分支，或把上面的 `main` 换成实际分支名。
 
 ## 9. 回滚
 
